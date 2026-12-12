@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { castle } from './castle'
 import { Walker } from './walk'
 import { rig } from './metal'
 import { sky } from './sky'
@@ -30,31 +30,18 @@ async function main() {
   resize()
   const walker = new Walker(),
     env = { time: 1, weather: 0, rain: 0, mist: 0, sunset: 0, dawn: 0, night: 0 }
-  const loader = new T.TextureLoader()
-  const [model, map, cloud] = await Promise.all([
-    new GLTFLoader().loadAsync('/hull.glb'),
-    loader.loadAsync('/enamel.webp'),
-    loader.loadAsync('/clouds.jpg'),
-  ])
-  const hull = new T.Group()
-  map.colorSpace = T.SRGBColorSpace
-  map.flipY = false
-  map.anisotropy = 8
-  model.scene.scale.setScalar(15)
-  model.scene.traverse((m) => {
-    if (m instanceof T.Mesh) {
-      m.material = new T.MeshStandardMaterial({ map, roughness: 0.81 })
-      m.castShadow = m.receiveShadow = true
-    }
-  })
-  hull.add(model.scene)
+  const clouds = document.querySelector<HTMLImageElement>('#loading img')!
+  const [body] = await Promise.all([castle(renderer), clouds.decode()])
+  const cloud = new T.Texture(clouds)
+  cloud.needsUpdate = true
+  const { hull } = body
   scene.add(hull)
   const farms = hamlets(scene)
   const fx = effects(scene, hull, env),
     sound = new Soundscape(),
     director = new Director(cam, walker, renderer.domElement, hull)
   const hud = interfaceUI(director, env, sound)
-  const animate = rig(scene, hull, walker),
+  const animate = rig(body.legs, hull, walker),
     light = sky(scene, cloud, env),
     land = meadow(scene)
   let t = 0,
@@ -95,6 +82,7 @@ async function main() {
     sound.update(t, env.rain)
     land(cam.position, t, p, walker.feet)
     light(t < 0.09 ? 5 : dt, t, cam, p)
+    body.update(cam, env, ratio, dt)
     renderer.render(scene, cam)
     if (!document.body.dataset.ready) {
       document.body.dataset.ready = '1'

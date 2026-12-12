@@ -5,8 +5,8 @@ export class Director {
   mode = 0
   az = 0.89
   tilt = -0.085
-  range = 39
-  level = 9.45
+  range = 36
+  level = 8.12
   angle = 0.89
   free = v()
   keys = new Set<string>()
@@ -113,8 +113,8 @@ export class Director {
     } else {
       this.az = [0.89, 0.38, -0.9][i]
       this.tilt = [-0.085, 0.01, 0.11][i]
-      this.range = [39, 16, 45][i]
-      this.level = [9.45, 3.65, 9.4][i]
+      this.range = [36, 17, 42][i]
+      this.level = [8.12, 1.94, 8.12][i]
     }
   }
   down(...keys: string[]) {

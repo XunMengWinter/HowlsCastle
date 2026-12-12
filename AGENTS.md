@@ -11,7 +11,9 @@
 ## 模块和约定
 
 - `src/main.ts` 负责资源加载、生命周期与渲染循环。每帧变化使用传入的秒数 `dt`，避免依赖固定帧率。
-- `src/walk.ts` 维护步态和落点，`src/metal.ts` 根据模拟结果更新机械结构。支撑脚固定在世界坐标，地面高度统一由 `src/math.ts` 的 `ground` 计算。
+- `src/castle.ts` 用 GLTFLoader 和 MeshoptDecoder 加载城堡。`Detail` 和 `Distant` 是可互换的机身网格，`Legs` 包含底盘和四条原腿。三者共用材质和坐标变换。切换机身精度时保留腿部骨骼，升级贴图时释放旧纹理。
+- `src/chassis.ts` 统一模型坐标和关节位置。原模型以 +Y 为上、+X 为前，测量采用 16 单位高度，`mount` 转换到机身局部坐标。四足顺序为后 −Z、后 +Z、前 −Z、前 +Z，需与 `src/legs.ts` 的蒙皮索引和 `src/walk.ts` 的步态相位一致。
+- `src/walk.ts` 预测落点，支撑脚的位置与朝向锁定在世界坐标。`src/metal.ts` 先更新机身姿态和世界矩阵，再由 `src/legs.ts` 求解髋、膝、踝。地面高度与足底方向统一使用 `src/math.ts` 的 `ground` 和 `normal`。
 - `src/meadow.ts` 维护景观分块，`src/hamlet.ts`、`src/sky.ts` 和 `src/effects.ts` 负责村庄、天空和动态细节。留意分块回收、共享几何体和材质的生命周期。
 - `src/camera.ts` 处理视角与移动，`src/ui.ts`、`index.html`、`src/style.css` 组成界面。改动输入时兼顾键鼠、触屏和视角复位，并同步更新操作说明。
 - `src/sound.ts` 使用 Web Audio，声音默认关闭，由用户手势开启。
@@ -19,14 +21,16 @@
 
 ## 资产和离线版
 
-- 保留本地 `设计资产/` 中的原始 FBX 与贴图。仅在明确需要重新导出时运行 `npm run model`，它会改写 `public/hull.glb`，仅在 WebP 不存在时转换贴图。
-- `public/hull.glb`、`public/enamel.webp` 和 `public/clouds.jpg` 是运行必需文件。调整资源名称、加载路径或新增资源时，同步检查 `scripts/standalone.mjs` 的内嵌逻辑。
+- 保留本地 `设计资产/` 中的原始 GLB、旧 FBX 与贴图。仅在明确需要重新导出时运行 `npm run model`，它会从新 GLB 重新生成 `public/hull.glb` 与两档 WebP 贴图。
+- `scripts/model.mjs` 的底盘分界、`src/legs.ts` 的权重区间和 `src/chassis.ts` 的各关节坐标均针对当前模型。更换源模型时重新测量，减面时锁定机身与底盘的公共边缘，并复核齿轮、窗灯、蒸汽和旗杆的位置。
+- `public/hull.glb`、`public/enamel.webp` 和 `public/clouds.jpg` 是运行必需文件。网页近景可额外加载 `public/enamel-8k.webp`，离线单文件使用 4K。调整资源名称、加载路径或新增资源时，同步检查 `scripts/standalone.mjs` 的内嵌逻辑。
 - `dist/` 和根目录的离线 HTML 由构建生成。修改源文件后重新生成，保持这些产物和原始设计资产在 Git 之外。
 - 画面和模型相关素材的范围见 README。不要在提交中包含凭据、本机绝对路径或未经说明的第三方资产。
 
 ## 验证
 
-1. 改动步态、地形或机械结构时运行 `npm test`，检查落脚、转向与暂停。
+1. 改动模型、步态、地形或机械结构时运行 `npm test`。`scripts/walk-test.mjs` 覆盖四档帧率，`scripts/legs-test.mjs` 读取实际网页 GLB，检查蒙皮脚趾的支撑漂移、地面间隙、骨骼伸展和单帧转角。
 2. 改动代码、样式或打包逻辑时运行 `npm run build`，检查 TypeScript、网站构建和单文件输出。
 3. 画面及交互变更可用 `npm run check -- quick` 预览首屏，或用 `npm run check` 在 Chrome 中跑完整离线流程。检查特写、昼夜、天气、自由漫游和竖屏画面。这些命令会刷新 `screenshots/`，仅提交需要更新的截图。
-4. 提交前检查 `git diff --cached --check` 和暂存文件列表。说明实际完成的检查，区分浏览器模拟与真机测试。
+4. 变更贴图或细节切换后，用 `npm run preview` 查看网站版。在浏览器网络面板确认首屏仅请求 4K 底色贴图，符合条件的桌面浏览器持续拉近后才请求 8K。拉远再靠近，检查底盘接缝和步态连续性。单文件检查不覆盖 8K。
+5. 提交前检查 `git diff --cached --check` 和 `git diff --cached --name-status`。确认 `public/` 中模型、两档贴图和云图都受版本控制，原始导出、离线 HTML 和 `dist/` 未暂存。说明实际完成的检查，区分浏览器模拟与真机测试。

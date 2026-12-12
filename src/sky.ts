@@ -9,6 +9,26 @@ export type Atmos = {
   sunset: number
   dawn: number
 }
+// Reuse the painted sky for a small reflection map. Three prefilters it once.
+function reflections(map: T.Texture) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  const valley = ctx.createLinearGradient(0, 0, 0, 128)
+  valley.addColorStop(0, '#77b4ed')
+  valley.addColorStop(0.5, '#dbe5f4')
+  valley.addColorStop(0.55, '#858a79')
+  valley.addColorStop(1, '#534637')
+  ctx.fillStyle = valley
+  ctx.fillRect(0, 0, 256, 128)
+  ctx.drawImage(map.image, 0, 0, 256, 64)
+  const texture = new T.CanvasTexture(canvas)
+  texture.mapping = T.EquirectangularReflectionMapping
+  texture.colorSpace = T.SRGBColorSpace
+  return texture
+}
+
 export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
   const sun = new T.DirectionalLight(),
     hemi = new T.HemisphereLight()
@@ -20,6 +40,7 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
   sun.shadow.radius = 2
   const fog = (scene.fog = new T.FogExp2(0xc8e6ef, 0.005))
   scene.add(sun, sun.target, hemi)
+  scene.environment = reflections(map)
   map.wrapS = T.MirroredRepeatWrapping
   const u = {
     cloud: { value: map },
@@ -126,6 +147,7 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     env.rain = damp(env.rain, +(env.weather === 1), 2, dt)
     env.mist = damp(env.mist, +(env.weather === 2), 2, dt)
     const { night, sunset, dawn, rain, mist } = env
+    scene.environmentIntensity = (0.58 - 0.46 * night - 0.32 * sunset - 0.16 * dawn) * (1 - 0.32 * rain - 0.18 * mist)
     u.clock.value = t
     u.dawn.value = dawn
     u.night.value = night

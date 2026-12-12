@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { v, cos, sin, random, tau, ground } from './math'
+import { mount } from './chassis'
 import type { Atmos } from './sky'
 function paint(draw: (c: CanvasRenderingContext2D) => void) {
   const el = document.createElement('canvas')
@@ -52,7 +53,12 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
     group.add(m)
     return m
   }
-  const jets = [v(-3.88, 7.28, 1.28), v(-5.12, 6.03, 2.4), v(-3.4, 4.77, -5.56), v(-0.72, 6.41, -4.24)]
+  const jets = [
+    mount(-1.78, 7.97, -2.05),
+    mount(-3.82, 6.87, 3.2),
+    mount(-3.82, 6.87, -3.2),
+    mount(-1.73, 7.77, 0.19),
+  ]
   const steam = Array.from({ length: 88 }, (_, i) => ({
     m: sprite(puff, scene),
     idx: i % 4,
@@ -72,14 +78,12 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
   const lamps: T.Sprite[] = []
   const windows = new T.MeshBasicMaterial({ color: 0xffc353 })
   const glass = new T.PlaneGeometry(0.18, 0.31)
-  // Project window centres from the six-view contact sheet onto the uneven facade.
-  const place = (dir: T.Vector3, pts: number[][]) => {
-    for (const [x, y] of pts) {
-      const ray = new T.Raycaster(v(dir.z * x, y, -dir.x * x).addScaledVector(dir, 12), dir.clone().negate())
-      const hit = ray.intersectObject(hull.children[0], true)[0]
-      if (!hit) continue
+  // Projected once on the high-detail mesh, avoiding dozens of full raycasts on load.
+  const place = (dx: number, dz: number, pts: number[][]) => {
+    const dir = v(dx, 0, dz)
+    for (const [x, y, z] of pts) {
       const pane = new T.Mesh(glass, windows)
-      pane.position.copy(hit.point).addScaledVector(dir, 0.052)
+      pane.position.copy(mount(x, y, z)).addScaledVector(dir, 0.065)
       pane.quaternion.setFromUnitVectors(v(0, 0, 1), dir)
       const lamp = sprite(glow, hull, true)
       lamp.position.copy(pane.position).addScaledVector(dir, 0.11)
@@ -89,76 +93,63 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
       lamps.push(lamp)
     }
   }
-  hull.updateMatrixWorld()
-  place(v(0, 0, 1), [
-    [-3.84, 0.88],
-    [-2.64, 0.88],
-    [-1.28, 1.92],
-    [-0.68, 1.92],
-    [0.96, 3.84],
-    [1.68, 3.84],
-    [0.32, 2.4],
-    [1.36, -0.36],
-    [2.32, -0.32],
-    [4.2, -2],
-    [4.84, -2],
-    [-2.4, -2.32],
-    [-3.56, -2.64],
-    [-5.76, -2.04],
-    [1.04, 5.32],
-    [-1.08, 4.96],
+  place(0, 1, [
+    [-0.38, 5.05, 2.399],
+    [-1.24, 3.8, 2.363],
+    [-0.17, 3.8, 2.588],
+    [0.77, 3.8, 2.596],
+    [1.74, 3.8, 2.352],
+    [-0.3, 2.22, 3.862],
+    [1.84, 1.69, 4.131],
+    [2.78, 1.69, 4.115],
+    [-1.12, -0.25, 4.365],
+    [-0.36, -0.25, 4.472],
+    [2.65, -0.73, 4.53],
+    [3.28, -0.73, 3.756],
+    [3.78, -0.73, 3.547],
   ])
-  place(v(0, 0, -1), [
-    [-1.36, 4.44],
-    [-0.4, 4.44],
-    [0.36, 1.48],
-    [1, 1.48],
-    [1.64, 1.48],
-    [-1.84, 1.96],
-    [-2.84, 0.16],
-    [1.96, 2.36],
-    [-2.8, -6.04],
-    [-4.04, -1.76],
-    [-0.4, -1.72],
+  place(0, -1, [
+    [0.4, 5.46, -1.445],
+    [2.4, 3.79, -0.94],
+    [1.8, 2.69, -2.693],
+    [1.37, 2.69, -2.945],
+    [-0.26, 1.64, -3.988],
+    [-0.83, 1.64, -4.11],
+    [1.37, -0.23, -3.888],
+    [0.57, -0.23, -4.361],
+    [2.63, 0.11, -2.855],
   ])
-  place(v(1, 0, 0), [
-    [-3.4, 3.93],
-    [-2.8, 3.93],
-    [-1.3, 3.05],
-    [1.42, 3.45],
-    [-0.66, 5.1],
-    [0.18, 5.1],
-    [1, 5.1],
-    [-4.3, -0.41],
-    [-2.56, -1.95],
-    [-2.14, -1.95],
-    [2.08, -1.88],
-    [2.81, -6.12],
-    [3.92, 2.12],
+  place(1, 0, [
+    [2.504, 5.08, 1.25],
+    [2.595, 5.08, -0.3],
+    [2.272, 3.82, -1],
+    [1.531, 2.7, -2.87],
+    [1.583, -0.24, -3.84],
+    [0.46, -0.24, -4.42],
+    [5.871, -1.64, 1.08],
+    [5.84, -1.64, 0.31],
   ])
-  place(v(-1, 0, 0), [
-    [-3.2, 4.06],
-    [-2.7, 4.06],
-    [-2.64, 1.79],
-    [-4.89, -0.26],
-    [-4.24, -0.26],
-    [3.69, 3.9],
-    [4.53, 3.87],
-    [4.8, -2.5],
-    [5.47, -2.5],
+  place(-1, 0, [
+    [-2.306, 3.78, -1.09],
+    [-2.847, 3.78, -0.13],
+    [-2.755, 3.78, 1],
+    [-2.045, 3.78, 1.91],
+    [-4.464, 1.09, -1.14],
+    [-4.462, 1.09, 1.42],
   ])
   const banner = new T.PlaneGeometry(3, 0.6, 18, 4)
   const flag = new T.Mesh(
     banner,
     new T.MeshStandardMaterial({ color: 0xe03b23, side: T.DoubleSide, roughness: 0.87 }),
   )
-  flag.position.set(-1.34, 8.12, 0.45)
+  flag.position.copy(mount(-0.18, 8.81, -0.63))
   hull.add(flag)
   const pole = new T.Mesh(
     new T.CylinderGeometry(0.038, 0.054, 4.2),
     new T.MeshStandardMaterial({ color: 0xa86827 }),
   )
-  pole.position.set(-1.34, 6.43, 0.45)
+  pole.position.copy(flag.position)
+  pole.position.y -= 1.68
   hull.add(pole)
   const ball = new T.Mesh(new T.SphereGeometry(0.11), new T.MeshStandardMaterial({ color: 0xffbf4a }))
   ball.position.copy(pole.position)
@@ -210,7 +201,10 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
       const dark = night + sunset * 0.67
       windows.visible = dark > 0.12
       windows.color.setRGB(1, 0.57, 0.083).multiplyScalar(Math.min(2, dark * 3))
-      lamps.forEach((lamp, i) => (lamp.material.opacity = dark * (0.84 + 0.16 * sin(t * 3 + i))))
+      lamps.forEach((lamp, i) => {
+        lamp.visible = dark > 0.01
+        lamp.material.opacity = dark * (0.84 + 0.16 * sin(t * 3 + i))
+      })
       const fp = banner.attributes.position
       for (let i = 0; i < fp.count; i++) {
         const u = (i % 19) / 18,

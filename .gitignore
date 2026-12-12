@@ -5,10 +5,21 @@
 .vite/
 *.tsbuildinfo
 
-# Keep the original Tripo export local. The web assets in public/ are required.
+# Local source models, including exports dropped in the repository root.
 /设计资产/
+/tripo_convert_*/
+/*.glb
+/*.gltf
+tripo_convert_*.glb
+tripo_convert_*.zip
 *.fbx
 *.fbm/
+
+# Track the processed model and both texture resolutions in public/.
+!/public/hull.glb
+!/public/enamel.webp
+!/public/enamel-8k.webp
+!/public/clouds.jpg
 
 # Local environment and credentials
 .env
