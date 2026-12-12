@@ -4,7 +4,7 @@
 
 当前版本直接使用新版 Tripo GLB 自带的四条机械腿和足爪。每条腿都有独立的髋、膝、踝位置，行走时会根据山坡和转向调整落点。想了解最初的无腿模型和创作设想，可以阅读[初始创作 Prompt](PROMPT.md)。
 
-![午后的移动城堡](screenshots/castle.jpg)
+![午后，四足城堡穿过风车村前的花海](screenshots/readme/meadow.jpg)
 
 ## 快速开始
 
@@ -45,13 +45,15 @@ npm run build
 
 ## 画面预览
 
-| 黄昏 | 星夜 |
+| 清晨 · 山谷薄雾 | 午后 · 电影视角 |
 | --- | --- |
-| ![山谷日落](screenshots/dusk.jpg) | ![星光下的城堡](screenshots/night.jpg) |
-| **机械特写** | **电影视角** |
-| ![四足机械结构](screenshots/legs.jpg) | ![环绕运镜](screenshots/film.jpg) |
+| ![晨雾中的城堡侧影](screenshots/readme/dawn.jpg) | ![从上方俯瞰城堡和草甸](screenshots/readme/film.jpg) |
+| **黄昏 · 风车村落日** | **星夜 · 城堡窗灯** |
+| ![夕阳映照风车与花海](screenshots/readme/dusk.jpg) | ![月光下的城堡与萤火](screenshots/readme/night.jpg) |
+| **机身特写** | **机械腿特写** |
+| ![机身的舷窗、屋瓦和金属外壳](screenshots/readme/detail.jpg) | ![行走中的膝关节、足爪与底盘齿轮](screenshots/readme/legs.jpg) |
 
-更多 Chrome 截图见 [screenshots](screenshots/)，包括[机身特写](screenshots/detail.jpg)、[竖屏模拟](screenshots/phone.jpg)和[雨天模拟](screenshots/rain.jpg)。
+以上画面截自 Chrome 网页版，已隐藏操作界面。也可以查看[桌面操作界面](screenshots/castle.jpg)、[竖屏模拟](screenshots/phone.jpg)和[雨天模拟](screenshots/rain.jpg)。
 
 ## 开发与验证
 
