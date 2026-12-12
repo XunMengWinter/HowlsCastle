@@ -1,0 +1,32 @@
+# Dependencies and generated builds
+/node_modules/
+/dist/
+/哈尔的移动城堡.html
+.vite/
+*.tsbuildinfo
+
+# Keep the original Tripo export local. The web assets in public/ are required.
+/设计资产/
+*.fbx
+*.fbm/
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+
+# Test output and diagnostics
+/coverage/
+/playwright-report/
+/test-results/
+*.log
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

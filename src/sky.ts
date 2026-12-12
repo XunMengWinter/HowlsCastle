@@ -1,0 +1,155 @@
+import * as T from 'three'
+import { v, lerp, damp, cos, sin, noise, tau } from './math'
+export type Atmos = {
+  time: number
+  weather: number
+  night: number
+  rain: number
+  mist: number
+  sunset: number
+  dawn: number
+}
+export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
+  const sun = new T.DirectionalLight(),
+    hemi = new T.HemisphereLight()
+  sun.castShadow = true
+  sun.shadow.mapSize.setScalar(2048)
+  Object.assign(sun.shadow.camera, { left: -25, right: 25, bottom: -25, top: 25, near: 0.5, far: 110 })
+  sun.shadow.bias = -0.00029
+  sun.shadow.normalBias = 0.044
+  sun.shadow.radius = 2
+  const fog = (scene.fog = new T.FogExp2(0xc8e6ef, 0.005))
+  scene.add(sun, sun.target, hemi)
+  map.wrapS = T.MirroredRepeatWrapping
+  const u = {
+    cloud: { value: map },
+    clock: { value: 0 },
+    night: { value: 0 },
+    dawn: { value: 0 },
+    dusk: { value: 0 },
+    storm: { value: 0 },
+    haze: { value: 0 },
+  }
+  const dome = new T.Mesh(
+    new T.SphereGeometry(750, 64, 36),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      uniforms: u,
+      vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `
+  uniform sampler2D cloud;uniform float clock,night,dawn,dusk,storm,haze;
+  varying vec3 ray;
+  float rand(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+  void main(){
+    vec3 d=normalize(ray);
+    float a=atan(-d.x,-d.z);
+    float h=max(0.,asin(d.y));
+    vec2 uv=vec2(.5+(a-.89)*.63662+clock*.00165,h*1.56+.017);
+    vec3 day=texture2D(cloud,uv).rgb;
+    day=mix(day,vec3(.066,.32,.74),smoothstep(.57,.94,h));
+    float c=smoothstep(.39,1.,day.r);
+    float low=exp(-h*4.);
+    vec3 sky=mix(vec3(.205,.24,.55),vec3(1.,.55,.32),low);
+    vec3 pink=mix(vec3(.99,.49,.50),vec3(1.,.9,.55),low);
+    vec3 evening=mix(sky,pink,c)*(.4+day.g*.74);
+    day=mix(day,evening,dusk);
+    day=mix(day,mix(vec3(.50,.67,.89),vec3(1.,.84,.71),low)+day.r*.16,dawn);
+    vec3 dark=mix(vec3(.031,.051,.17),vec3(.15,.28,.48),low)+vec3(.11,.11,.20)*c*(.25+low);
+    vec2 st=vec2(a*106.,h*106.);
+    float n=rand(floor(st));
+    float star=1.-smoothstep(.008,.095,length(fract(st)-.5));
+    dark+=step(.935,n)*star*(.64+.34*sin(clock*1.7+n*500.))*(1.-.84*c);
+    vec3 col=mix(day,dark,night);
+    float m=distance(d,normalize(vec3(-.934,.24,-.36)));
+    col+=vec3(1.,.81,.45)*(dusk+dawn)*(.8*exp(-m*4.)+.78*(1.-smoothstep(.026,.029,m)));
+    col+=vec3(.85,.94,1.)*night*(.26*exp(-m*10.)+1.-smoothstep(.021,.022,m));
+    col=mix(col,vec3(.37,.49,.59)*(.6+.5*day.g)*(1.-.68*night),storm*.9);
+    col=mix(col,vec3(.88,.92,.94)*(1.-.69*night),haze*.78);
+    gl_FragColor=vec4(col,1.);
+  }`,
+    }),
+  )
+  dome.renderOrder = -5
+  scene.add(dome)
+  const peaks = new T.Group()
+  scene.add(peaks)
+  for (let layer = 0; layer < 2; layer++) {
+    const n = 1430,
+      m = 45,
+      geo = new T.PlaneGeometry(1, 1, n, m),
+      pos = geo.attributes.position,
+      colors = []
+    for (let j = 0; j <= m; j++) {
+      const f = j / m
+      for (let i = 0; i <= n; i++) {
+        const a = (i / n) * tau,
+          x = cos(a),
+          z = sin(a)
+        const k = layer * 16
+        const N = (s: number) => noise(x * s + k + f * s * 0.24, z * s + f * s * 0.32)
+        const h = 14 + N(5) * 68 + N(13) * 21 + N(29) * 14 + N(75) * 6 + N(140) * 7 + N(320) * 4
+        const r = (layer ? 325 : 406) - f * 139
+        const y = h * (layer ? 0.48 : 1) * (1 - f) - 16
+        pos.setXYZ(j * (n + 1) + i, x * r, y, z * r)
+        const col = new T.Color(layer ? 0x367c83 : 0x53739b)
+        if (!layer)
+          col.lerp(
+            new T.Color(0xf6faff),
+            T.MathUtils.smoothstep(y + N(120) * 13 + N(40) * 14 + N(310) * 5, 64, 68),
+          )
+        else col.lerp(new T.Color(0x7eaa60), N(35) * 0.39)
+        col.multiplyScalar(0.75 + N(94) * 0.25 + N(237) * 0.24)
+        colors.push(...col.toArray())
+      }
+    }
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    geo.computeVertexNormals()
+    const mesh = new T.Mesh(
+      geo,
+      new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true, fog: false }),
+    )
+    peaks.add(mesh)
+  }
+  const palettes = [
+    [0xffdcb8, 0xfff0df, 0xd0baca, 0xffead4, 1.57, 1.62, 0.009],
+    [0xffeed0, 0xf3faff, 0xa79eae, 0xbfe3ee, 2.43, 1.89, 0.0054],
+    [0xff9953, 0xffcac6, 0xa586a4, 0xf4ac81, 2.68, 1.21, 0.0065],
+    [0x9ab6ff, 0x7395ef, 0x846583, 0x36568b, 0.72, 0.72, 0.007],
+  ]
+  const c = (i: number) => new T.Color(palettes[env.time][i])
+  return (dt: number, t: number, cam: T.Camera, p: T.Vector3) => {
+    const k = 1 - Math.exp(-dt * 2)
+    env.night = damp(env.night, +(env.time === 3), 2, dt)
+    env.sunset = damp(env.sunset, +(env.time === 2), 2, dt)
+    env.dawn = damp(env.dawn, +(env.time === 0), 2, dt)
+    env.rain = damp(env.rain, +(env.weather === 1), 2, dt)
+    env.mist = damp(env.mist, +(env.weather === 2), 2, dt)
+    const { night, sunset, dawn, rain, mist } = env
+    u.clock.value = t
+    u.dawn.value = dawn
+    u.night.value = night
+    u.dusk.value = sunset
+    u.storm.value = rain
+    u.haze.value = mist
+    dome.position.copy(cam.position)
+    peaks.position.set(cam.position.x, 0, cam.position.z)
+    const pal = palettes[env.time]
+    sun.target.position.copy(p)
+    sun.position.copy(p).add(v(-9 - 23 * sunset, 34 - 18 * sunset - 13 * dawn, 38 - 46 * sunset))
+    sun.color.lerp(c(0), k)
+    hemi.color.lerp(c(1), k)
+    hemi.groundColor.lerp(c(2), k)
+    sun.intensity = lerp(sun.intensity, pal[4] * (1 - 0.8 * rain - 0.51 * mist), k)
+    hemi.intensity = lerp(hemi.intensity, pal[5], k)
+    fog.color.lerp(c(3).lerp(new T.Color(0x8096a9).multiplyScalar(1 - 0.75 * night), rain), k)
+    fog.density = lerp(fog.density, pal[6] + mist * 0.01 + rain * 0.0065, k)
+    peaks.children.forEach((obj, i) => {
+      const mat = (obj as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>).material
+      mat.color.setScalar(0.65 - 0.22 * night)
+      mat.emissive.copy(fog.color).multiplyScalar(i ? 0.31 : 0.405)
+      mat.transparent = true
+      mat.opacity = (i ? 0.81 : 0.82) * (1 - 0.96 * mist - 0.8 * rain - 0.32 * dawn)
+    })
+  }
+}

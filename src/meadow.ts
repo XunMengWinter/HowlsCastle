@@ -1,0 +1,329 @@
+import * as T from 'three'
+import { v, ground, noise, cos, sin, tau, random, hash } from './math'
+const green = new T.Color(0x469638),
+  sunlit = new T.Color(0xbada3d),
+  deep = new T.Color(0x236d45)
+function tint(x: number, z: number, c: T.Color) {
+  const u =
+    noise(x * 0.058, z * 0.058) * 0.71 + noise(x * 0.18, z * 0.18) * 0.22 + noise(x * 0.72, z * 0.72) * 0.17
+  return c
+    .copy(deep)
+    .lerp(green, Math.min(1, u * 1.84))
+    .lerp(sunlit, Math.max(0, u * 2 - 0.88))
+}
+const time = { value: 0 }
+const anchor = { value: v() }
+const feet = { value: [v(), v(), v(), v()] }
+function cloudShadow(s: T.WebGLProgramParametersWithUniforms) {
+  s.uniforms.feet = feet
+  s.uniforms.anchor = anchor
+  s.uniforms.time = time
+  s.vertexShader =
+    'varying vec3 posWS;\n' +
+    s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nposWS=position;')
+  s.fragmentShader =
+    `
+ varying vec3 posWS;
+ uniform vec3 anchor,feet[4]; uniform float time;
+ float hash21(vec2 p){
+   vec3 p3=fract(vec3(p.xyx)*.1031);
+   p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);
+ }
+ float grain(vec2 p){
+   vec2 i=floor(p), f=fract(p);f=f*f*(3.-2.*f);
+   return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+vec2(1)),f.x),f.y);
+ }
+ ` +
+    s.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+ #include <color_fragment>
+ vec2 p=posWS.xz;
+ float band=grain(p*.047+time*.012)*.64+grain(p*.12)*.27+.12*grain(p*.5);
+ float sunlit=smoothstep(.28,.67,band);
+ float shade=1.-.32*(1.-smoothstep(1.,7.5,length(p-anchor.xz)));
+ for(int i=0;i<4;i++){
+   shade*=1.-.61*(1.-smoothstep(.32,1.72,distance(feet[i],posWS)));
+ }
+ float flecks=grain(p*vec2(4.,8.))-.5;
+ diffuseColor.rgb*=shade*mix(vec3(.56,.71,.84),vec3(1.11,1.04,.99),sunlit)*(.91+.27*grain(p*vec2(.9,2.2))+.34*flecks);
+ `,
+    )
+}
+
+function plants() {
+  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  material.onBeforeCompile = (s) => {
+    cloudShadow(s)
+    s.uniforms.t = time
+    s.vertexShader =
+      'attribute float flex; uniform float t;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+    vec3 transformed=position;
+    float wave=sin(position.x*.83+position.z*.55+t*2.3)+.4*sin(position.z*1.7+t*4.);
+    transformed.x+=(wave*.086-.12)*flex;
+    transformed.z+=cos(position.x+position.z+t*1.8)*.045*flex;
+    transformed.y-=smoothstep(32.,46.,distance(cameraPosition,position))*.95*flex;
+   `,
+      )
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\nnormal*=faceDirection;',
+    )
+  }
+  return material
+}
+function patch(ix: number, iz: number, mat: T.Material) {
+  const rand = random((hash(ix, iz) * 4294967296) >>> 0),
+    colors: number[] = [],
+    pos: number[] = [],
+    flex: number[] = [],
+    idx: number[] = []
+  const col = new T.Color(),
+    tip = new T.Color(),
+    shadow = new T.Color()
+  function point(x: number, y: number, z: number, c: T.Color, weight: number) {
+    pos.push(x, y, z)
+    colors.push(c.r, c.g, c.b)
+    flex.push(weight)
+  }
+  const petals = [0xfffbea, 0xffbf0b, 0xff4b2b, 0xc2a2ff, 0xf17da0].map((x) => new T.Color(x))
+  const middle = new T.Color(0xffac0e),
+    pollen = new T.Color(0x553025)
+  for (let j = 0; j < 2950; j++) {
+    const x = (ix + rand()) * 16,
+      z = (iz + rand()) * 16,
+      y = ground(x, z) - 0.046
+    tint(x, z, col)
+    const h = (0.25 + rand() * 0.41) * (0.45 + noise(x * 0.44, z * 0.44))
+    const a = rand() * tau
+    const flower = j < 305 && noise(x * 0.24, z * 0.24) + rand() * 0.58 > 0.78
+    const b = flower ? 0.55 + rand() * 0.51 : h,
+      w = flower ? 0.014 : 0.021 + rand() * 0.044
+    const dx = w * cos(a),
+      dz = w * sin(a),
+      l = flower ? 0.12 : rand() * 0.23
+    shadow.copy(col).multiplyScalar(0.36)
+    tip
+      .copy(col)
+      .lerp(sunlit, 0.17)
+      .multiplyScalar(0.64 + rand() * 0.83)
+    let n = flex.length
+    point(x - dx, y, z - dz, shadow, 0)
+    point(x + dx, y, z + dz, shadow, 0)
+    point(x + l, y + b, z, tip, b)
+    idx.push(n, n + 1, n + 2)
+    if (!flower) continue
+    const type = Math.floor(5 * ((0.76 * noise(x * 0.38, z * 0.38) + 0.62 * rand()) % 1))
+    const r = 0.103 + rand() * 0.091,
+      pc = petals[type],
+      cc = type === 2 ? pollen : middle
+    const ax = rand() * 1.42 - 0.71,
+      az = rand() * 1.42 - 0.71
+    const floret = (a: number, s: number, dh: number, c: T.Color) => {
+      const u = cos(a) * s * r,
+        w = sin(a) * s * r
+      point(x + l + u, y + b + dh * r + u * ax + w * az, z + w, c, b)
+    }
+    n = flex.length
+    floret(0, 0, 0.16, cc)
+    for (let i = 0; i < 6; i++) {
+      const q = (tau * i) / 6
+      floret(q, 0.32, 0, cc)
+      floret(q - 0.43, 1, 0.43, pc)
+      floret(q + 0.43, 1, 0.43, pc)
+    }
+    for (let i = 0; i < 6; i++) {
+      const j = n + 1 + i * 3,
+        k = n + 1 + ((i + 1) % 6) * 3
+      idx.push(n, k, j, j, j + 2, j + 1, j, k, j + 2)
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setAttribute('flex', new T.Float32BufferAttribute(flex, 1))
+  const normals = new Float32Array(pos.length)
+  for (let i = 1; i < normals.length; i += 3) normals[i] = 1
+  g.setAttribute('normal', new T.BufferAttribute(normals, 3))
+  g.setIndex(idx)
+  const mesh = new T.Mesh(g, mat)
+  mesh.receiveShadow = true
+  return mesh
+}
+function fir() {
+  const rand = random(789),
+    pos: number[] = [],
+    colors: number[] = []
+  function vertex(x: number, y: number, z: number, k: number) {
+    pos.push(x, y, z)
+    colors.push(k * 0.89 + k * k * 0.11, k, k * 0.91)
+  }
+  for (let j = 0; j < 8; j++) {
+    const y = 0.1 + j * 0.095,
+      w = 0.267 * (1 - 0.098 * j)
+    for (let i = 0; i < 11; i++) {
+      const a = tau * (i / 11 + rand() * 0.07) + j
+      const r = w * (0.61 + rand() * 0.52),
+        h = y + rand() * 0.12
+      const k = 0.54 + j * 0.063 + rand() * 0.44
+      vertex(0.02, y + 0.32, 0, k * 1.47)
+      vertex(cos(a + 0.51) * r, h, sin(a + 0.51) * r, k * 0.63)
+      vertex(cos(a - 0.58) * r, h + rand() * 0.069, sin(a - 0.58) * r, k)
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.computeVertexNormals()
+  return g
+}
+const pine = fir()
+function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material) {
+  const group = new T.Group()
+  const size = 80,
+    n = 80
+  const geo = new T.PlaneGeometry(size, size, n, n).rotateX(-Math.PI / 2)
+  const p = geo.attributes.position,
+    col = new T.Color(),
+    colors = []
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) + ix * size,
+      z = p.getZ(i) + iz * size
+    p.setXYZ(i, x, ground(x, z), z)
+    tint(x, z, col)
+    col.multiplyScalar(0.9 + 0.2 * hash(i, 100))
+    colors.push(col.r, col.g, col.b)
+  }
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.computeVertexNormals()
+  const land = new T.Mesh(geo, mat)
+  land.receiveShadow = true
+  group.add(land)
+  const rand = random(100 + hash(ix, iz) * 4294967296),
+    dummy = new T.Object3D()
+  const trees = new T.InstancedMesh(pine, forest, 84)
+  const occlusion = new Float32Array(p.count)
+  let j = 0
+  for (let i = 0; i < 4; i++) {
+    const x = (ix + rand() - 0.5) * size,
+      z = (iz + rand() - 0.5) * size
+    for (let k = 0; k < 21; k++) {
+      const a = x + rand() * 23 - 11,
+        b = z + rand() * 16 - 8
+      const h = 2 + rand() * 6,
+        y = ground(a, b)
+      {
+        const w = h * (0.55 + rand() * 0.46)
+        dummy.position.set(a, y - 0.64, b)
+        dummy.scale.set(w, h, w)
+        dummy.updateMatrix()
+        trees.setMatrixAt(j, dummy.matrix)
+        // Bake a soft canopy shadow into the same mesh as the slope.
+        const cx = Math.round(a - ix * size + size * 0.5),
+          cz = Math.round(b - iz * size + size * 0.5)
+        for (let dz = -6; dz <= 4; dz++)
+          for (let dx = -4; dx <= 5; dx++) {
+            const i = cx + dx,
+              k = cz + dz
+            if (i < 0 || k < 0 || i > n || k > n) continue
+            const m = k * (n + 1) + i
+            const x = p.getX(m) - a - 0.05 * h,
+              z = p.getZ(m) - b + 0.26 * h
+            occlusion[m] = Math.min(0.73, occlusion[m] + 0.58 * Math.exp(-(x * x * 11 + z * z * 5) / (h * h)))
+          }
+        trees.setColorAt(j++, col.setHex(0x153e40).lerp(green, rand() * 0.34))
+      }
+    }
+  }
+  geo.setAttribute('canopy', new T.BufferAttribute(occlusion, 1))
+  group.add(trees)
+  return { group, trees }
+}
+export function meadow(scene: T.Scene) {
+  const field = plants(),
+    mat = new T.MeshLambertMaterial({ vertexColors: true }),
+    forest = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
+  mat.onBeforeCompile = (s) => {
+    cloudShadow(s)
+    s.vertexShader =
+      'attribute float canopy; uniform vec3 anchor;\n' +
+      s.vertexShader.replace(
+        '#include <color_vertex>',
+        `
+     #include <color_vertex>
+     float fade=smoothstep(19.,43.,distance(position.xz,anchor.xz))*smoothstep(7.,23.,distance(position.xz,cameraPosition.xz));
+     vColor.rgb*=1.-canopy*fade;
+   `,
+      )
+  }
+  forest.onBeforeCompile = (s) => {
+    s.uniforms.anchor = anchor
+    s.vertexShader =
+      'uniform vec3 anchor;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+   vec3 transformed=position;
+   vec2 loc=instanceMatrix[3].xz;
+   float fade=smoothstep(19.,43.,distance(loc,anchor.xz))*smoothstep(7.,23.,distance(loc,cameraPosition.xz));
+   transformed.y*=fade;
+  `,
+      )
+  }
+  const grass = new Map<string, T.Mesh>(),
+    tiles = new Map<string, ReturnType<typeof landscape>>()
+  let old = ''
+  return (cam: T.Vector3, t: number, castle: T.Vector3, steps: { position: T.Vector3 }[]) => {
+    time.value = t
+    anchor.value = castle
+    steps.forEach(({ position }, i) => (feet.value[i] = position))
+    const a = Math.floor(cam.x / 16),
+      b = Math.floor(cam.z / 16)
+    if (old !== a + ',' + b) {
+      old = a + ',' + b
+      const keep = new Set<string>()
+      for (let i = a - 3; i <= a + 3; i++)
+        for (let j = b - 3; j <= b + 3; j++) {
+          if ((i - a) ** 2 + (j - b) ** 2 > 13) continue
+          const key = i + ',' + j
+          keep.add(key)
+          if (!grass.has(key)) {
+            const m = patch(i, j, field)
+            grass.set(key, m)
+            scene.add(m)
+          }
+        }
+      grass.forEach((m, key) => {
+        if (!keep.has(key)) {
+          scene.remove(m)
+          m.geometry.dispose()
+          grass.delete(key)
+        }
+      })
+      keep.clear()
+      const x = Math.round(cam.x / 80),
+        z = Math.round(cam.z / 80)
+      for (let i = x - 3; i <= x + 3; i++)
+        for (let j = z - 3; j <= z + 3; j++) {
+          const key = i + ',' + j
+          keep.add(key)
+          if (!tiles.has(key)) {
+            const m = landscape(i, j, mat, forest)
+            tiles.set(key, m)
+            scene.add(m.group)
+          }
+        }
+      tiles.forEach(({ group, trees }, key) => {
+        if (!keep.has(key)) {
+          scene.remove(group)
+          trees.dispose()
+          ;(group.children[0] as T.Mesh).geometry.dispose()
+          tiles.delete(key)
+        }
+      })
+    }
+  }
+}

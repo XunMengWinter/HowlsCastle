@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+    <title>哈尔的移动城堡 · Howl’s Moving Castle</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="loading">
+      <i>✦</i>
+      <p>正在唤醒城堡</p>
+    </div>
+    <main id="hud" hidden>
+      <header>
+        <h1>哈尔的移动城堡</h1>
+        <div><b></b>Howl’s Moving Castle<b></b></div>
+      </header>
+      <aside>
+        <button id="audio" class="round" aria-label="开启声音" title="开启声音 M"></button>
+        <button id="full" class="round" aria-label="全屏" title="全屏 F"></button>
+        <button id="help" class="round" aria-label="操作指南" title="操作指南"></button>
+      </aside>
+      <button id="compass" title="回到初始视角 R" aria-label="回到初始视角">
+        <svg viewBox="-50 -50 100 100">
+          <g id="dial">
+            <circle r="35" stroke-dasharray="1 5.11" />
+            <circle r="31" stroke-width=".6" />
+            <path d="M-39 0h16M23 0h16M0 23v16" />
+            <text y="-37">N</text>
+            <path fill="#ffe5aa" d="M0 -28 7 4 0 0 -7 4Z" />
+            <path d="M0 26 7 4 0 0 -7 4Z" />
+          </g>
+        </svg>
+      </button>
+      <nav aria-label="场景控制">
+        <div id="selectors"></div>
+        <button id="walk"></button>
+      </nav>
+      <div id="pad" hidden>
+        <button class="round" data-key="KeyW">↑</button><button class="round" data-key="KeyA">←</button
+        ><button class="round" data-key="KeyS">↓</button><button class="round" data-key="KeyD">→</button>
+      </div>
+    </main>
+    <button id="hide" class="round" aria-label="隐藏界面" title="隐藏界面 H" hidden></button>
+    <div id="toast" hidden></div>
+    <dialog>
+      <button id="close" class="round" aria-label="关闭"></button>
+      <h2>旅途指南</h2>
+      <p>
+        拖动环顾，滚轮或双指缩放。环绕时双击城堡可查看细节，右键拖动可升降镜头。轻点罗盘，随时回到城堡身边。
+      </p>
+      <dl>
+        <dt>启程或停下</dt>
+        <dd>空格</dd>
+        <dt>左转 · 右转</dt>
+        <dd>A / D</dd>
+        <dt>加快脚步</dt>
+        <dd>按住 W</dd>
+        <dt>切换视角 · 回到城堡</dt>
+        <dd>C / R</dd>
+        <dt>自由探索时移动</dt>
+        <dd>W A S D</dd>
+        <dt>自由探索时上升 · 下降</dt>
+        <dd>E / Q</dd>
+        <dt>声音 · 全屏 · 隐藏界面</dt>
+        <dd>M / F / H</dd>
+      </dl>
+      <p>在自由探索中，朝想去的方向看，再向前移动。触屏可用方向键漫游，长按画面两侧可驾驶城堡转向。</p>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
