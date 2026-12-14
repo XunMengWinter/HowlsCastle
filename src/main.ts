@@ -21,17 +21,21 @@ async function main() {
   let ratio = 1,
     elapsed = 0,
     frames = 0
+  let redraw = true
   function resize() {
-    const maxDpr = Math.min(devicePixelRatio, 1.65, Math.sqrt(3200000 / (innerWidth * innerHeight)))
+    const width = document.documentElement.clientWidth, height = document.documentElement.clientHeight
+    const maxDpr = Math.min(devicePixelRatio, 1.65, Math.sqrt(3200000 / (width * height)))
     renderer.setPixelRatio(maxDpr * ratio)
-    renderer.setSize(innerWidth, innerHeight)
-    cam.aspect = innerWidth / innerHeight
+    renderer.setSize(width, height, false)
+    cam.aspect = width / height
     cam.updateProjectionMatrix()
+    redraw = true
   }
   window.addEventListener('resize', resize)
   resize()
   const walker = new Walker(),
     env = { time: 1, weather: 0, rain: 0, mist: 0, sunset: 0, dawn: 0, night: 0 }
+  const loading = document.getElementById('loading')!
   const clouds = document.querySelector<HTMLImageElement>('#loading img')!
   const [body] = await Promise.all([castle(renderer), clouds.decode()])
   const cloud = new T.Texture(clouds)
@@ -54,7 +58,11 @@ async function main() {
     const delta = (ms - prev) / 1000,
       dt = Math.min(delta, 0.067)
     prev = ms
-    if (hud.paused) return
+    // A resize clears the drawing buffer, even when the map has paused movement.
+    if (hud.paused) {
+      if (redraw) draw()
+      return
+    }
     t += dt
     // Reduce fill cost on slower displays, with hysteresis to avoid oscillation.
     if (t > 3 && delta < 0.25) {
@@ -97,22 +105,26 @@ async function main() {
     land(cam.position, t, p, walker.feet, walker.flight, journey.active)
     light(t < 0.09 ? 5 : dt, t, cam, p)
     body.update(cam, env, ratio, dt)
+    draw()
+  }
+  function draw() {
     renderer.render(scene, cam)
+    redraw = false
+    if (!loading.hidden) loading.hidden = true
     if (!document.body.dataset.ready) {
       document.body.dataset.ready = '1'
       document.getElementById('hud')!.hidden = false
       document.getElementById('hide')!.hidden = false
-      document.getElementById('loading')!.hidden = true
     }
   }
   renderer.domElement.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()
     renderer.setAnimationLoop(null)
-    document.getElementById('loading')!.hidden = false
+    loading.hidden = false
     document.querySelector('#loading p')!.textContent = '正在恢复画面'
   })
   renderer.domElement.addEventListener('webglcontextrestored', () => {
-    delete document.body.dataset.ready
+    redraw = true
     renderer.setAnimationLoop(frame)
   })
   renderer.setAnimationLoop(frame)

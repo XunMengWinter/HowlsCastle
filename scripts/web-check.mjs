@@ -1,0 +1,55 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
+
+const port = Number(process.argv[2] ?? 4173)
+assert(Number.isInteger(port) && port > 0 && port < 65536)
+const url = 'http://127.0.0.1:' + port + '/'
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const p = await browser.newPage({ viewport: { width: 1160, height: 740 } })
+const errors = [], requests = []
+p.on('pageerror', (e) => errors.push(e))
+p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+p.on('request', (r) => {
+  if (r.url().startsWith('http')) requests.push(r.url())
+})
+p.on('response', (r) => { if (!r.ok() && r.status() !== 304) errors.push(r.status() + ' ' + r.url().slice(0, 100)) })
+mkdirSync('test-results', { recursive: true })
+const shot = (name) => p.screenshot({ path: 'test-results/preview-' + name + '.jpg', quality: 91 })
+const count = (name) => requests.filter((r) => r === url + name).length
+try {
+  await p.goto(url)
+  await p.waitForSelector('[data-ready]')
+  await p.waitForTimeout(650)
+  for (const asset of ['clouds.jpg', 'hull.glb', 'enamel.webp']) assert.equal(count(asset), 1)
+  assert.equal(count('enamel-8k.webp'), 0)
+  const capable = await p.evaluate(() => {
+    const gl = document.querySelector('body > canvas').getContext('webgl2')
+    return gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192 && navigator.deviceMemory >= 8 &&
+      matchMedia('(pointer: fine)').matches && !navigator.connection?.saveData
+  })
+  await p.mouse.dblclick(580, 340)
+  await p.waitForTimeout(2800)
+  await shot('detail')
+  await p.mouse.wheel(0, 1800)
+  await p.waitForTimeout(800)
+  await shot('far')
+  await p.mouse.wheel(0, -1800)
+  await p.waitForTimeout(1800)
+  await shot('back')
+  assert.equal(count('enamel-8k.webp'), +capable)
+  await p.locator('#journey').click()
+  await p.waitForTimeout(1250)
+  await p.keyboard.press('m')
+  const world = p.locator('#world')
+  await world.click()
+  assert(await p.locator('#unmark').isVisible())
+  await shot('map')
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#course')
+  assert(requests.every((r) => r.startsWith(url)))
+  assert.deepEqual(errors, [])
+  console.log('Web assets and map passed', requests.map((r) => r.slice(url.length)))
+} finally {
+  await browser.close()
+}

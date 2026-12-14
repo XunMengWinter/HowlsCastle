@@ -65,6 +65,7 @@
   font-size: 13px;
   padding: 8px 13px;
   font-variant-numeric: tabular-nums;
+  text-wrap: balance;
 }
 #guidance #bells { color: var(--gold); }
 #guidance #region { font: bold 16px var(--font); letter-spacing: .22em; }
@@ -208,19 +209,13 @@ kbd {
 #resume { margin-left: auto; }
 @media (max-width: 770px) {
   #journey { padding: 8px 13px; margin-top: 12px; font-size: 13px; }
-  #guidance { top: max(83px, calc(env(safe-area-inset-top) + 62px)); }
   #guidance > * { font-size: 11px; padding: 7px 9px; max-width: calc(100vw - 144px); }
   #discovery {
-    top: auto;
-    bottom: 29%;
-    font-size: 14px;
-    max-width: 93vw;
-    text-align: center;
+    font-size: 13px;
     white-space: normal;
     width: max-content;
+    text-align: center;
   }
-  #radar { width: 98px; top: max(76px, calc(env(safe-area-inset-top) + 52px)); }
-  .exploring #altitude { top: max(190px, calc(env(safe-area-inset-top) + 169px)); font-size: 11px; }
   #unlock { bottom: 124px; font-size: 14px; }
   #book { width: 96vw; padding: 16px 12px; }
   #book-close { top: 11px; right: 10px; }
@@ -234,12 +229,32 @@ kbd {
   #album #clue { font-size: 16px; margin-top: 10px; }
   #postage { width: min(42%, 21vh); }
 }
+@media (pointer: coarse) {
+  #unlock kbd { display: none; }
+}
+@media (max-width: 770px) and (min-height: 541px) {
+  #travel {
+    position: absolute;
+    left: var(--edge);
+    top: max(83px, calc(env(safe-area-inset-top) + 62px));
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    width: calc(100vw - 144px);
+  }
+  #guidance, #discovery { position: static; translate: none; }
+  #discovery { padding: 7px 10px; max-width: 100%; }
+  #radar, #unlock { position: fixed; }
+  #radar { width: 98px; top: max(76px, calc(env(safe-area-inset-top) + 52px)); }
+  .exploring #altitude { top: max(190px, calc(env(safe-area-inset-top) + 169px)); font-size: 11px; }
+}
 @media (max-height: 540px) {
-  #radar { top: 62px; width: 80px; }
-  .exploring #altitude { top: 70px; right: calc(var(--edge) + 94px); }
-  #guidance { top: 77px; }
+  #radar { top: 67px; width: 76px; }
+  .exploring #altitude { top: 73px; right: calc(var(--edge) + 90px); }
+  #guidance { top: 77px; gap: 4px; }
   #guidance > * { padding: 5px 9px; font-size: 11px; }
-  #discovery { top: 5vh; bottom: auto; font-size: 13px; }
+  #discovery { top: 5vh; padding: 7px 11px; font-size: 12px; max-width: calc(100vw - 380px); white-space: normal; }
+
   #unlock { bottom: 83px; }
   #book { padding: 9px 14px; max-height: 98dvh; }
   #book-close { top: 6px; right: 10px; }
@@ -284,20 +299,20 @@ kbd {
 }
 #souvenir {
   background: radial-gradient(ellipse at 48% 30%, #ffefc6, #dcb276);
-  padding: 6% 4%;
+  padding: min(6%, 3.5dvh) 4%;
   color: #853a1e;
   border-radius: 14px;
 }
 #souvenir h2 { font-size: clamp(26px,4vw,42px); }
-#souvenir p { color: #633e24; font: bold 16px/1.8 var(--font); }
+#souvenir p { margin: 0; color: #633e24; font: bold 16px/1.8 var(--font); }
 #collection {
   display: flex;
   justify-content: center;
   gap: 3%;
-  margin: 6% 0;
+  margin: min(6%, 3dvh) 0;
 }
 #collection svg {
-  width: 21%;
+  width: min(21%, 21dvh);
   height: auto;
   stroke: none;
   padding: 5px;
@@ -318,4 +333,15 @@ kbd {
   #souvenir { padding: 8px; }
   #collection { margin: 10px 0; }
   #collection svg { width: 18vh; }
+}
+
+@media (max-height: 415px) {
+  .exploring header { display: none; }
+  #guidance { top: max(10px, env(safe-area-inset-top)); }
+  #guidance > * { max-width: 178px; }
+  #radar { right: calc(var(--edge) + 65px); }
+  .exploring #altitude { top: 154px; right: calc(var(--edge) + 63px); font-size: 11px; }
+  #stick { width: 88px; height: 88px; }
+  #thrust { gap: 4px; }
+  #thrust button { width: 42px; height: 42px; }
 }

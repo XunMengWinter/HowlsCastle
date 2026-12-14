@@ -95,6 +95,10 @@ npm run build
 - `npm run preview` 预览网站构建结果。
 - `npm test` 检查四档帧率下的行走、后退、起降、悬停和高度限制，用网页 GLB 验证两档翅膀的运动、蒙皮后的脚趾位置、关节旋转和伸展幅度。另测探索触发、迷雾、标记、重复开箱与存档恢复。`scripts/regions-test.mjs` 驱动步行与反向飞行两条路线，比较收集结果，检查水域、跨区和旧存档迁移。
 - `npm run check` 使用已安装的桌面 Google Chrome 和 Playwright 离线打开生成的 HTML，检查交互、飞行、横竖屏布局、风车村开箱和刷新续玩并刷新 `screenshots/`。先运行构建。使用 `npm run check -- offline --local` 可改存到 `test-results/`。开发服务器默认端口为 5173 时，也可执行 `npm run check -- dev`。
+- `npm run check:touch` 在本机 Chrome 模拟手机和平板，检查横竖屏切换、按钮遮挡、双指缩放与摇杆组合输入。
+- `npm run check:release` 检查地图暂停、自由镜头、飞行发现、WebGL 恢复、空中续玩和异常存储。
+- `npm run check:web` 检查已启动的本机预览和纹理请求。默认端口 4173，其他端口可用 `npm run check:web -- 4174`。
+- `npm run check:perf` 固定画质测量高空、密林和湖岸。单独运行 `npm run check:soak` 可连续飞行 15 分钟，每 30 秒将资源计数写入 `test-results/soak.json`。测帧率时避免同时跑长测或其他浏览器测试。
 - `npm run model` 供持有本次 Tripo 原始 GLB 的开发者重新导出。需要安装 cwebp，并保留 `设计资产/tripo_convert_c4b34c17-9a86-4f3d-8701-c580283e8097.glb`。脚本会覆盖 `public/hull.glb`、`public/enamel.webp` 和 `public/enamel-8k.webp`。更换源模型时需重新测量腿座、窗户和烟囱位置。
 
 ## 高清模型与性能

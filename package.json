@@ -15,6 +15,11 @@
     "preview": "vite preview",
     "model": "node scripts/model.mjs",
     "check": "node --experimental-strip-types scripts/check.mjs",
+    "check:touch": "node scripts/touch-check.mjs",
+    "check:release": "node --experimental-strip-types scripts/release-check.mjs",
+    "check:perf": "node scripts/driving-perf.mjs",
+    "check:soak": "node scripts/driving-perf.mjs --soak",
+    "check:web": "node scripts/web-check.mjs",
     "test": "node --experimental-strip-types scripts/walk-test.mjs && node --experimental-strip-types scripts/legs-test.mjs && node --experimental-strip-types scripts/flight-test.mjs && node --experimental-strip-types scripts/journey-test.mjs && node --experimental-strip-types scripts/regions-test.mjs"
   },
   "dependencies": {

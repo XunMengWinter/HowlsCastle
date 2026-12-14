@@ -30,7 +30,12 @@ const pick = async (i, j) => {
 const wait = (ms) => p.waitForTimeout(ms)
 try {
   const offline = process.argv[2] !== 'dev'
-  if (offline) await p.context().setOffline(true)
+  if (offline) {
+    await p.context().setOffline(true)
+    p.on('request', (r) => {
+      if (/^https?:/.test(r.url())) errors.push('Unexpected offline network request: ' + r.url())
+    })
+  }
   await p.goto(offline ? pathToFileURL('哈尔的移动城堡.html').href : 'http://127.0.0.1:5173/')
   await p.waitForSelector('[data-ready]')
   await wait(750)

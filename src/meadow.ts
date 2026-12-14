@@ -318,11 +318,13 @@ export function meadow(scene: T.Scene) {
     })
     const a = Math.floor(cam.x / 16),
       b = Math.floor(cam.z / 16)
-    const tileKey = a + ',' + b + ':' + active
+    // Above all hills plus the shader's 46 m grass fade, no blades are visible.
+    const high = cam.y > 65
+    const tileKey = a + ',' + b + ':' + active + ':' + high
     if (old !== tileKey) {
       old = tileKey
       const keep = new Set<string>()
-      for (let i = a - 3; i <= a + 3; i++)
+      for (let i = a - 3; !high && i <= a + 3; i++)
         for (let j = b - 3; j <= b + 3; j++) {
           if ((i - a) ** 2 + (j - b) ** 2 > 13) continue
           const key = i + ',' + j + ':' + active
@@ -361,6 +363,12 @@ export function meadow(scene: T.Scene) {
           tiles.delete(key)
         }
       })
+    }
+    // A camera can move within one tile without any chunk being recycled.
+    for (const patch of grass.values()) {
+      if (!patch.geometry.boundingSphere) patch.geometry.computeBoundingSphere()
+      const bounds = patch.geometry.boundingSphere!
+      patch.visible = bounds.center.distanceToSquared(cam) <= (bounds.radius + 46) ** 2
     }
   }
 }

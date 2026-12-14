@@ -67,13 +67,30 @@ export const loop = [
   sites.gate, { x: 90, z: 202 }, { x: 50, z: 197 }, { x: 16, z: 183 },
   { x: -15, z: 148 }, { x: -31, z: 110 }, { x: -25, z: 65 }, { x: -12, z: 37 }, { x: 0, z: 0 },
 ]
+// Pre-index the segments that can affect each 16 m terrain patch. The path
+// masks use at most 13 m, and roadDistance is capped at 30 m.
+const roads = new Map<number, { x: number, z: number, u: number, v: number, lengthSq: number }[]>()
+const bucket = (x: number, z: number) => Math.floor(x / 16) * 64 + Math.floor(z / 16)
+for (let i = 1; i < loop.length; i++) {
+  const a = loop[i - 1], b = loop[i]
+  const u = b.x - a.x, v = b.z - a.z
+  const segment = { x: a.x, z: a.z, u, v, lengthSq: u * u + v * v }
+  for (let x = Math.min(a.x, b.x) - 30; x <= Math.max(a.x, b.x) + 46; x += 16) {
+    for (let z = Math.min(a.z, b.z) - 30; z <= Math.max(a.z, b.z) + 46; z += 16) {
+      const key = bucket(x, z)
+      if (!roads.has(key)) roads.set(key, [])
+      roads.get(key)!.push(segment)
+    }
+  }
+}
 export function roadDistance(x: number, z: number) {
   if (x < -65 || x > 285 || z < -40 || z > 235) return 30
+  const nearby = roads.get(bucket(x, z))
+  if (!nearby) return 30
   let best = 30 * 30
-  for (let i = 1; i < loop.length; i++) {
-    const a = loop[i - 1], b = loop[i]
-    const u = b.x - a.x, v = b.z - a.z
-    const t = Math.min(1, Math.max(0, ((x - a.x) * u + (z - a.z) * v) / (u * u + v * v)))
+  for (const a of nearby) {
+    const { u, v } = a
+    const t = Math.min(1, Math.max(0, ((x - a.x) * u + (z - a.z) * v) / a.lengthSq))
     const dx = x - a.x - t * u, dz = z - a.z - t * v
     best = Math.min(best, dx * dx + dz * dz)
   }
