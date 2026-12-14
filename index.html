@@ -17,9 +17,29 @@
       <header>
         <h1>哈尔的移动城堡</h1>
         <div><b></b>Howl’s Moving Castle<b></b></div>
+        <button id="journey" title="探索之旅 M">
+          <svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>
+          <span>开始探索</span>
+        </button>
       </header>
+      <div id="travel" hidden>
+        <div id="radar">
+          <button id="map-button" aria-label="世界地图" title="世界地图 M">
+            <canvas id="mini"></canvas><b>N</b>
+          </button>
+          <button id="fold" aria-label="收起小地图">−</button>
+        </div>
+        <div id="guidance">
+          <div id="region" hidden>风车草原</div>
+          <div id="course" hidden></div>
+          <div id="bells" hidden></div>
+          <small id="volatile" hidden>本次旅行仅在当前页面保留</small>
+        </div>
+        <div id="discovery" role="status" hidden></div>
+        <button id="unlock" aria-label="开启" hidden>开启 <kbd>B</kbd></button>
+      </div>
       <aside>
-        <button id="audio" class="round" aria-label="开启声音" title="开启声音 M"></button>
+        <button id="audio" class="round" aria-label="开启声音" title="开启声音 V"></button>
         <button id="full" class="round" aria-label="全屏" title="全屏 F"></button>
         <button id="help" class="round" aria-label="操作指南" title="操作指南"></button>
       </aside>
@@ -37,8 +57,16 @@
       </button>
       <nav aria-label="场景控制">
         <div id="selectors"></div>
-        <button id="walk"></button>
+        <button id="walk" title="切换巡航 P"></button>
+        <button id="flight" title="起飞或降落 Space"></button>
       </nav>
+      <output id="altitude" hidden aria-live="off"></output>
+      <div id="stick" hidden aria-label="驾驶摇杆"><i></i></div>
+      <div id="thrust" hidden>
+        <button class="round" data-key="KeyE" aria-label="上升">↑</button>
+        <button class="round" data-key="KeyQ" aria-label="下降">↓</button>
+        <button class="round" data-key="ShiftLeft">加速</button>
+      </div>
       <div id="pad" hidden>
         <button class="round" data-key="KeyW">↑</button><button class="round" data-key="KeyA">←</button
         ><button class="round" data-key="KeyS">↓</button><button class="round" data-key="KeyD">→</button>
@@ -53,22 +81,84 @@
         拖动环顾，滚轮或双指缩放。环绕时双击城堡可查看细节，右键拖动可升降镜头。轻点罗盘，随时回到城堡身边。
       </p>
       <dl>
-        <dt>启程或停下</dt>
+        <dt>起飞 · 自动降落</dt>
         <dd>空格</dd>
+        <dt>前进 · 后退</dt>
+        <dd>W / S</dd>
         <dt>左转 · 右转</dt>
         <dd>A / D</dd>
-        <dt>加快脚步</dt>
-        <dd>按住 W</dd>
+        <dt>上升 · 下降</dt>
+        <dd>E / Q</dd>
+        <dt>加速 · 切换巡航</dt>
+        <dd>Shift / P</dd>
         <dt>切换视角 · 回到城堡</dt>
         <dd>C / R</dd>
-        <dt>自由探索时移动</dt>
-        <dd>W A S D</dd>
-        <dt>自由探索时上升 · 下降</dt>
-        <dd>E / Q</dd>
+        <dt>探索之旅 · 世界地图</dt>
+        <dd>M</dd>
+        <dt>落地靠近木箱后开启</dt>
+        <dd>B</dd>
         <dt>声音 · 全屏 · 隐藏界面</dt>
-        <dd>M / F / H</dd>
+        <dd>V / F / H</dd>
       </dl>
-      <p>在自由探索中，朝想去的方向看，再向前移动。触屏可用方向键漫游，长按画面两侧可驾驶城堡转向。</p>
+      <p>默认自动行走。按 W / S 或推摇杆切换手动驾驶，松开后停步或悬停。飞行时用 E / Q 或右侧箭头升降。沿小径过石桥，飞过水面请到岸边降落。自由探索时只控制镜头，用 WASD 或方向键移动。</p>
+      <p class="credit">
+        更多 AI 编程实战与互动作品 ·
+        <a href="https://aicoding101.app" target="_blank" rel="noopener noreferrer">aicoding101.app</a>
+      </p>
+    </dialog>
+    <dialog id="book" aria-label="探索之旅">
+      <button id="book-close" class="round" aria-label="关闭探索面板">×</button>
+      <section id="welcome">
+        <h2>探索之旅</h2>
+        <p id="welcome-text"></p>
+        <button id="depart" class="gold"></button>
+      </section>
+      <section id="pages" hidden>
+        <div class="tabs">
+          <button id="map-tab">世界地图</button>
+          <button id="album-tab">旅行邮册</button>
+        </div>
+        <div id="counts"></div>
+        <div id="chart">
+          <canvas id="world" aria-label="四区地图，点击标记目的地"></canvas>
+          <div class="north">N<br/>✧</div>
+          <button id="locate">◎ 定位城堡</button>
+          <button id="unmark" hidden>取消标记</button>
+        </div>
+        <div id="album" hidden>
+          <div id="stamp-list"></div>
+          <div id="postage">
+            <svg viewBox="0 0 180 205" role="img" aria-label="风车邮票">
+              <rect width="180" height="205" fill="#8fc9d8"/>
+              <circle cx="130" cy="45" r="25" fill="#fff3b6"/>
+              <path d="M0 68Q21 45 46 62T97 65L0 77M86 42Q97 30 112 39L168 44Z" fill="#fffbe7"/>
+              <path d="M0 130Q45 101 112 122T180 100V205H0" fill="#638e70"/>
+              <path d="M0 146Q113 107 180 151V205H0" fill="#a6b85d"/>
+              <path d="M58 144L72 77H107L120 144Z" fill="#fff0ca"/>
+              <path d="M63 79L90 45L115 79M80 144V128Q90 115 100 128V144" fill="#ad5038"/>
+              <g transform="translate(90 82) rotate(32)" fill="#fff9dd" stroke="#68432c" stroke-width="2.5">
+                <path d="M0 0V-66H13V-20H0M0 0H66V13H20V0M0 0V66H-13V20H0M0 0H-66V-13H-20V0"/>
+                <circle r="6" fill="#bc6233"/>
+              </g>
+              <path d="M0 152Q84 128 180 148V205H0" fill="#407264"/>
+              <path d="M16 154l3 3m8-9 2 2m17 4 2 2m59-6 2 2m37 6 2 2m12-7 2 2" stroke="#ffe997" stroke-width="4"/>
+              <text x="90" y="188" fill="#fff3d4" text-anchor="middle" font-size="19" letter-spacing="4">风车草原</text>
+            </svg>
+          </div>
+          <div><h2 id="stamp"></h2><p id="clue"></p></div>
+        </div>
+        <div id="souvenir" hidden>
+          <h2>四季旅人</h2>
+          <div id="collection"></div>
+          <p>风车、湖光、林间萤火与麦浪，都留在了你的邮册里。</p>
+        </div>
+        <p id="map-tip"></p>
+        <div class="book-actions">
+          <button id="watch">返回观赏</button>
+          <button id="restart">清空进度</button>
+          <button id="resume" class="gold">继续旅行</button>
+        </div>
+      </section>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

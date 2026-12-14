@@ -1,3 +1,4 @@
+import { checkJourney } from './journey-check.mjs'
 import { chromium } from 'playwright'
 import { strict as assert } from 'node:assert'
 import { mkdirSync } from 'node:fs'
@@ -15,7 +16,7 @@ p.on('console', (m) => {
     console.error(m.text())
   }
 })
-const path = 'screenshots/'
+const path = process.argv.includes('--local') ? 'test-results/' : 'screenshots/'
 mkdirSync(path, { recursive: true })
 const shot = async (name) => {
   await p.screenshot({ path: path + name + '.jpg', quality: 92 })
@@ -37,13 +38,13 @@ try {
   if (process.argv[2] !== 'quick') {
     await p.locator('#walk').click()
     assert.equal(await p.locator('#walk').textContent(), '继续行走')
-    await p.keyboard.press('Space')
+    await p.keyboard.press('p')
     assert.equal(await p.locator('#walk').textContent(), '暂停行走')
-    await p.keyboard.press('m')
+    await p.keyboard.press('v')
     assert.equal(await p.locator('#audio').getAttribute('aria-label'), '关闭声音')
-    await p.keyboard.press('m')
+    await p.keyboard.press('v')
     await p.locator('#help').click()
-    assert(await p.locator('dialog').isVisible())
+    assert(await p.locator('dialog').first().isVisible())
     await p.keyboard.press('Escape')
     await p.mouse.dblclick(720, 339)
     await wait(1750)
@@ -105,6 +106,44 @@ try {
     assert(await p.locator('#pad').isVisible())
     await p.locator('#compass').tap()
     assert(await p.locator('#pad').isHidden())
+    const launch = p.locator('#flight')
+    const altitude = async () => Number((await p.locator('#altitude').textContent()).split(' ')[1])
+    await launch.tap()
+    await p.getByRole('button', { name: '降落', exact: true }).waitFor()
+    assert.equal(await altitude(), 12)
+    await shot('flight-phone')
+    const stick = await p.locator('#stick').boundingBox()
+    const x = stick.x + stick.width / 2, y = stick.y + stick.height / 2
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    const heading = await dial()
+    await p.mouse.move(x + 20, y - 25)
+    await wait(750)
+    await p.mouse.up()
+    assert.notEqual(heading, await dial())
+    await p.setViewportSize({ width: 844, height: 390 })
+    const up = await p.locator('#thrust [data-key=KeyE]').boundingBox()
+    await p.mouse.move(up.x + 20, up.y + 20)
+    await p.mouse.down()
+    await wait(900)
+    await p.mouse.up()
+    assert(await altitude() > 12)
+    await shot('flight-landscape')
+    await p.setViewportSize({ width: 1440, height: 900 })
+    await p.keyboard.down('w')
+    await p.keyboard.down('d')
+    await p.keyboard.down('Shift')
+    await wait(1300)
+    await shot('flight-bank')
+    await p.keyboard.up('d')
+    await p.keyboard.up('w')
+    await p.keyboard.up('Shift')
+    await p.keyboard.press('Space')
+    await p.getByRole('button', { name: '起飞', exact: true }).waitFor()
+    assert(await p.locator('#altitude').isHidden())
+    await shot('touchdown')
+    await pick(1, 0)
+    await checkJourney(p, shot)
   }
   assert.deepEqual(errors, [])
   console.log('Checks passed.')

@@ -1,6 +1,10 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { Journey } from './journey'
+import { sites, boxes, distance, regionIds, inside, type Point } from './world'
 import { ground, hash, tau } from './math'
+
+const village = sites.village
 
 const timber = 0x603826,
   clay = 0xb04024,
@@ -87,16 +91,65 @@ const panes = geometry((add) => {
   for (const s of [-1, 1]) add(box(0.67, 0.85, 3.49), cream, s * 1.44, 1.57, 0)
   add(box(0.56, 0.62, 3.49), cream, 0, 3.34, 0)
 })
-export function hamlets(scene: T.Scene) {
+function wayside(chest: Point) {
+  const group = new T.Group()
+  group.position.set(chest.x, ground(chest.x, chest.z), chest.z)
+  group.rotation.y = -1.16
+  const brass = new T.MeshStandardMaterial({ color: 0xffce62, emissive: 0x6a3502, metalness: 0.36 })
+  const wood = new T.MeshStandardMaterial({ color: 0x9b4728 })
+  const band = new T.MeshStandardMaterial({ color: 0x402e2c })
+  const lid = new T.Group()
+  group.add(lid)
+  lid.position.set(0, 1.6, -0.86)
+  function part(parent: T.Group, g: T.BufferGeometry, mat: T.Material, x: number, y: number, z: number) {
+    const mesh = new T.Mesh(g, mat)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = true
+    parent.add(mesh)
+    return mesh
+  }
+  part(group, box(2.86, 1.55, 1.72), wood, 0, 0.8, 0)
+  part(group, box(2.62, 0.06, 1.52), band, 0, 1.59, 0)
+  part(lid, box(2.9, 0.68, 1.76), wood, 0, 0.35, 0.86)
+  for (const x of [-1.08, 1.08]) {
+    part(group, box(0.22, 1.56, 1.79), band, x, 0.8, 0)
+    part(lid, box(0.23, 0.72, 1.83), brass, x, 0.35, 0.86)
+    for (const y of [0.5, 1.16]) part(group, new T.SphereGeometry(0.07, 8, 5), brass, x, y, 0.9)
+  }
+  for (const y of [0.18, 1.47]) part(group, box(2.98, 0.17, 1.84), brass, 0, y, 0)
+  part(lid, box(0.56, 0.68, 0.14), brass, 0, -0.05, 1.79)
+  part(lid, box(0.12, 0.23, 0.16), band, 0, -0.06, 1.8)
+  part(group, box(0.22, 6, 0.22), wood, -1.92, 2.5, 0)
+  part(group, box(3.2, 0.24, 0.31), wood, -0.81, 5.2, 0)
+  part(group, box(0.16, 1.6, 0.18), wood, -1.39, 4.63, 0).rotation.z = -0.8
+  part(group, box(0.06, 0.65, 0.06), brass, 0, 4.92, 0)
+  const bell = new T.Group()
+  bell.position.y = 4.65
+  group.add(bell)
+  part(bell, new T.CylinderGeometry(0.24, 0.51, 0.72, 12), brass, 0, -0.36, 0)
+  part(bell, new T.SphereGeometry(0.13, 10, 6), brass, 0, -0.8, 0)
+  part(bell, box(0.22, 0.66, 0.048), new T.MeshBasicMaterial({ color: 0xf15638 }), 0, -1.18, 0)
+  const sparks = new T.Group()
+  group.add(sparks)
+  const light = new T.MeshBasicMaterial({ color: 0xffef87 })
+  for (let i = 0; i < 14; i++) {
+    part(sparks, new T.OctahedronGeometry(0.085), light, Math.sin(i * 4) * 1.6, 0, Math.cos(i * 4) * 1.2)
+  }
+  return { group, lid, bell, brass, sparks }
+}
+
+export function hamlets(scene: T.Scene, journey: Journey) {
   const farms = new Map<string, { farm: T.Group; rotor: T.Mesh }>()
-  function spawn(x: number, z: number) {
+  function spawn(x: number, z: number, landmark = false) {
     const farm = new T.Group(),
       rotor = new T.Mesh(sails, paint)
     rotor.position.set(0, 7.29, 2.38)
-    farm.add(new T.Mesh(mill, paint), rotor)
+    const tower = new T.Mesh(mill, paint)
+    tower.castShadow = rotor.castShadow = landmark
+    farm.add(tower, rotor)
     farm.position.set(x, ground(x, z), z)
-    farm.scale.setScalar(0.81)
-    farm.rotation.y = 0.923
+    farm.scale.setScalar(landmark ? 1.75 : 0.81)
+    farm.rotation.y = landmark ? -1.28 : 0.923
     for (const [i, j, s] of [
       [-9, -3, 0.92],
       [8, 3, 0.77],
@@ -115,7 +168,32 @@ export function hamlets(scene: T.Scene) {
     scene.add(farm)
     return { farm, rotor }
   }
-  return (p: T.Vector3, t: number, night: number) => {
+  const special = spawn(village.x, village.z, true)
+  const treasures = regionIds.map((id) => {
+    const treasure = wayside(boxes[id])
+    scene.add(treasure.group)
+    return { ...treasure, id }
+  })
+  return (p: T.Vector3, t: number, night: number, castle: T.Vector3, dt: number) => {
+    special.farm.visible = journey.active
+    special.rotor.rotation.z = 0.4 + t * 0.54
+    for (const treasure of treasures) {
+      const { group, id } = treasure
+      group.visible = journey.active && distance(p, boxes[id]) < 225
+      if (!group.visible) continue
+      const { lid, sparks, bell, brass } = treasure
+      const opened = journey.data.opened.includes(id)
+      const near = !opened && distance(castle, boxes[id]) <= 30
+      bell.rotation.z = Math.sin(t * 3) * (near ? 0.36 : 0.08)
+      lid.rotation.x = T.MathUtils.damp(lid.rotation.x, opened ? -1.94 : 0, 6, dt)
+      brass.emissiveIntensity = near ? 2.3 + Math.sin(4 * t) : 0.32
+      sparks.visible = near
+      sparks.children.forEach((s, i) => {
+        const k = (i / 14 + t * 0.41) % 1
+        s.position.y = 1 + 4.5 * k
+        s.scale.setScalar(Math.sin(k * Math.PI) * 1.65)
+      })
+    }
     glass.emissive.setRGB(night, night * 0.49, night * 0.075)
     const seen = new Set<string>()
     for (let x = Math.round(p.x / 225) - 1; x <= Math.round(p.x / 225) + 1; x++) {
@@ -126,7 +204,7 @@ export function hamlets(scene: T.Scene) {
           farms.set(key, spawn(x * 225 - 65 + hash(x, z) * 68, z * 225 - 8 - hash(z, x) * 66))
         const { farm, rotor } = farms.get(key)!
         rotor.rotation.z = 0.6 + t * 0.39
-        farm.visible = farm.position.distanceTo(p) < 245
+        farm.visible = farm.position.distanceTo(p) < 245 && (!journey.active || !inside(farm.position))
       }
     }
     farms.forEach(({ farm }, key) => {

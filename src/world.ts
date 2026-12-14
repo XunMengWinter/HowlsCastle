@@ -1,0 +1,87 @@
+export type Point = { x: number, z: number }
+export const area = { x: 100, z: 72, radius: 192 }
+export const cell = 4
+export const grid = 2 * area.radius / cell
+export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
+export const inside = (p: Point) => Math.max(Math.abs(p.x - area.x), Math.abs(p.z - area.z)) <= area.radius
+export const tile = (p: Point) => ({
+  x: Math.floor((p.x - area.x + area.radius) / cell),
+  z: Math.floor((p.z - area.z + area.radius) / cell),
+})
+
+export const sites = {
+  village: { x: 67, z: -14, name: '风车村' },
+  bridge: { x: 128, z: 0, name: '石桥' },
+  dock: { x: 193, z: 8, name: '蓝顶码头' },
+  cape: { x: 245, z: 65, name: '白石岬' },
+  oak: { x: 209, z: 160, name: '古树庭院' },
+  gate: { x: 136, z: 193, name: '萤火林口' },
+  barn: { x: 44, z: 182, name: '红谷仓' },
+  scarecrow: { x: -22, z: 113, name: '稻草人坡' },
+}
+export const regions = {
+  prairie: { name: '风车草原', x: 48, z: -48, stamp: '风车邮票', hint: '村口的风铃守着一只木箱。', clue: '沿着溪水走，能看到湖边的蓝屋顶。白石岬背后的芦苇里还有一封信。' },
+  lake: { name: '水晶湖泊', x: 177, z: 70, stamp: '水波邮票', hint: '绕过白石岬，听听芦苇里的风铃。', clue: '沿发光的蘑菇走进南边的森林，古树背后的空地藏着一枚邮票。' },
+  forest: { name: '迷雾森林', x: 184, z: 131, stamp: '蘑菇邮票', hint: '去古树庭院背后的小空地。', clue: '穿过萤火林口，向西寻找红谷仓。倒伏的麦穗会为你指路。' },
+  wheat: { name: '金色麦田', x: 43, z: 112, stamp: '麦穗邮票', hint: '顺着谷仓外倒伏的麦穗寻找木箱。', clue: '从稻草人坡向北，越过田埂，白色风车就在花海尽头。' },
+}
+export type Region = keyof typeof regions
+export type Site = keyof typeof sites
+export const regionIds = Object.keys(regions) as Region[]
+export const siteIds = Object.keys(sites) as Site[]
+export const boxes = {
+  prairie: { x: 58, z: -8 },
+  lake: { x: 253, z: 78 },
+  forest: { x: 196, z: 170 },
+  wheat: { x: 18, z: 168 },
+}
+export function regionAt(p: Point): Region | null {
+  if (!inside(p)) return null
+  if (p.z >= 120 && p.x >= 108) return 'forest'
+  if (p.x >= 146) return 'lake'
+  return p.z >= 91 ? 'wheat' : 'prairie'
+}
+export function nearestSite(p: Point) {
+  return siteIds.reduce((a, b) => distance(p, sites[a]) < distance(p, sites[b]) ? a : b)
+}
+
+// Signed metres to the shore. The stone deck spans the stream at z = 0.
+export const waterY = -5
+export function shore(x: number, z: number) {
+  if (x < 80 || x > 280 || z < -92 || z > 145) return 36
+  const lake = Math.hypot((x - 184) * 0.9, z - 63) - 43
+  const bend = 128 + 28 * Math.max(0, Math.min(1, (z - 16) / 44)) + 3 * Math.sin(z * 0.09)
+  // Bound the horizontal distance by the steepest section of the meander.
+  const brook = Math.max((Math.abs(x - bend) - 5.5) * 0.74, -52 - z, z - 63)
+  return Math.min(lake, Math.max(brook, 14 - Math.abs(z)))
+}
+// The farthest claw, including toe, stride and a margin for turning.
+export const clearance = 9.5
+export const safeGround = (p: Point) => shore(p.x, p.z) >= clearance
+export const trail = (x: number) => -0.14 * x + 2.5 * Math.sin(x * 0.11)
+export const loop = [
+  ...Array.from({ length: 13 }, (_, i) => ({ x: i * 5, z: trail(i * 5) })),
+  { x: 88, z: -4 }, { x: 109, z: 0 }, sites.bridge, { x: 164, z: 0 }, { x: 204, z: 0 },
+  { x: 234, z: 16 }, { x: 251, z: 43 }, { x: 255, z: 75 }, { x: 241, z: 114 },
+  { x: 214, z: 137 }, { x: 194, z: 155 }, boxes.forest, { x: 165, z: 188 },
+  sites.gate, { x: 90, z: 202 }, { x: 50, z: 197 }, { x: 16, z: 183 },
+  { x: -15, z: 148 }, { x: -31, z: 110 }, { x: -25, z: 65 }, { x: -12, z: 37 }, { x: 0, z: 0 },
+]
+export function roadDistance(x: number, z: number) {
+  if (x < -65 || x > 285 || z < -40 || z > 235) return 30
+  let best = 30 * 30
+  for (let i = 1; i < loop.length; i++) {
+    const a = loop[i - 1], b = loop[i]
+    const u = b.x - a.x, v = b.z - a.z
+    const t = Math.min(1, Math.max(0, ((x - a.x) * u + (z - a.z) * v) / (u * u + v * v)))
+    const dx = x - a.x - t * u, dz = z - a.z - t * v
+    best = Math.min(best, dx * dx + dz * dz)
+  }
+  return Math.sqrt(best)
+}
+
+export function field(x: number, z: number) {
+  if (x < -52 || x > 103 || z < 103 || z > 234) return false
+  return (x + 53) % 39 > 2 && (z - 102) % 33 > 2
+}
+export const woodland = (x: number, z: number) => Math.hypot((x - 190) / 89, (z - 181) / 64)

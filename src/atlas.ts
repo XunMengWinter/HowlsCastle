@@ -1,0 +1,275 @@
+import type { Journey } from './journey'
+import { area, grid, inside, tile, field, woodland, shore, loop, regions, sites, nearestSite,
+  siteIds, type Point, type Site } from './world'
+import { clamp, ground, noise, random, tau } from './math'
+import type { Walker } from './walk'
+
+const symbols = { village: '✣', bridge: '∩', dock: '⚓', cape: '▲', oak: '♣', gate: '✦', barn: '⌂', scarecrow: '✳' }
+const side = area.radius * 2
+const left = area.x - area.radius, top = area.z - area.radius
+
+// Bake a north-up relief from the same hills as the 3D meadow. Keep the
+// unrevealed layer muted and free of icons, roads and treasure locations.
+function terrain() {
+  const map = document.createElement('canvas')
+  map.width = map.height = side * 2
+  const c = map.getContext('2d')!
+  const rand = random(789)
+  c.scale(2, 2)
+  for (let i = 0; i < side; i++) {
+    for (let j = 0; j < side; j++) {
+      const x = left + i, z = top + j
+      const h = ground(x, z)
+      const light = 65 + h * 1.8 + 12 * (ground(x + 1, z + 1) - h) + rand() * 4
+      const bank = shore(x, z)
+      c.fillStyle = bank < 0 ? (bank < -5 ? '#368ba4' : '#62b9b0') :
+        bank < 3 ? '#e6d396' : field(x, z) ? (i % 3 ? '#dbac50' : '#eac467') :
+        woodland(x, z) < 1 ? '#548368' : 'hsl(' + (90 - h * 2) + ',34%,' + light + '%)'
+      c.fillRect(i, j, 1, 1)
+      if (Math.floor(h / 2) !== Math.floor(ground(x, z + 1) / 2)) {
+        c.fillStyle = '#4858392a'
+        c.fillRect(i, j, 1, 0.32)
+      }
+    }
+  }
+  c.translate(-left, -top)
+  for (let i = 0; i < 2300; i++) {
+    const x = left + rand() * side, z = top + rand() * side
+    if (field(x, z) || shore(x, z) < 5 || (woodland(x, z) > 1 && noise(x / 23, z / 23) < 0.66)) continue
+    c.fillStyle = '#31594b76'
+    c.beginPath()
+    c.moveTo(x - 1.36, z + 1)
+    c.lineTo(x + 1.36, z + 1)
+    c.lineTo(x, z - 2.8 - rand() * 1.4)
+    c.fill()
+  }
+  c.beginPath()
+  for (const p of loop) c.lineTo(p.x, p.z)
+  c.lineCap = 'round'
+  c.strokeStyle = '#96693699'
+  c.lineWidth = 3.1
+  c.stroke()
+  c.strokeStyle = '#ffebbb'
+  c.lineWidth = 2.2
+  c.stroke()
+  const fog = document.createElement('canvas')
+  fog.width = fog.height = map.width
+  const f = fog.getContext('2d')!
+  f.fillStyle = '#687e75'
+  f.fillRect(0, 0, fog.width, fog.height)
+  f.filter = 'blur(13px)'
+  f.globalAlpha = 0.27
+  f.drawImage(map, 0, 0)
+  f.filter = 'none'
+  f.globalAlpha = 1
+  for (let i = 0; i < 28000; i++) {
+    f.fillStyle = rand() > 0.5 ? '#f9efd81c' : '#16352c16'
+    f.fillRect(rand() * fog.width, rand() * fog.height, 1.5, 1.5)
+  }
+  const layer = document.createElement('canvas')
+  layer.width = layer.height = map.width
+  const g = layer.getContext('2d')!
+  return (data: number[]) => {
+    g.globalCompositeOperation = 'source-over'
+    g.clearRect(0, 0, layer.width, layer.height)
+    const size = layer.width / grid
+    data.forEach((seen, i) => {
+      if (seen) g.fillRect((i % grid) * size, Math.floor(i / grid) * size, size, size)
+    })
+    // Feather the edge of the square discovery cells without changing saved coverage.
+    g.globalCompositeOperation = 'copy'
+    g.filter = 'blur(6px)'
+    g.drawImage(layer, 0, 0)
+    g.filter = 'none'
+    g.globalCompositeOperation = 'source-in'
+    g.drawImage(map, 0, 0)
+    g.globalCompositeOperation = 'destination-over'
+    g.drawImage(fog, 0, 0)
+    return layer
+  }
+}
+
+export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
+  const mini = document.querySelector<HTMLCanvasElement>('#mini')!
+  const canvas = document.querySelector<HTMLCanvasElement>('#world')!
+  let bake: ReturnType<typeof terrain>, layer: HTMLCanvasElement, version = -1
+  let focus: Point = { ...area }, zoom = 1
+  const scale = () => Math.min(canvas.clientWidth, canvas.clientHeight * 1.14) / side * zoom
+  const known = (id: Site) => {
+    const { x, z } = tile(sites[id])
+    return j.data.found.includes(id) || j.data.fog[z * grid + x]
+  }
+  function draw(small = false) {
+    if (version !== j.fogVersion) {
+      bake ??= terrain()
+      layer = bake(j.data.fog)
+      version = j.fogVersion
+    }
+    const el = small ? mini : canvas
+    const width = el.clientWidth, height = el.clientHeight
+    if (!width || !height) return
+    const dpr = Math.min(2, devicePixelRatio)
+    if (el.width !== Math.round(width * dpr) || el.height !== Math.round(height * dpr)) {
+      el.width = Math.round(width * dpr)
+      el.height = Math.round(height * dpr)
+    }
+    const c = el.getContext('2d')!
+    c.setTransform(dpr, 0, 0, dpr, width * dpr / 2, height * dpr / 2)
+    const center = small ? w.position : focus
+    const k = small ? width / 160 : scale()
+    const X = (x: number) => (x - center.x) * k
+    const Z = (z: number) => (z - center.z) * k
+    c.fillStyle = '#405b55'
+    c.fillRect(-width / 2, -height / 2, width, height)
+    c.drawImage(layer, X(left), Z(top), side * k, side * k)
+    if (!small) {
+      c.strokeStyle = '#f8e9bb33'
+      c.lineWidth = 1
+      for (let i = 0; i <= 8; i++) {
+        c.beginPath()
+        c.moveTo(X(left + i * side / 8), Z(top))
+        c.lineTo(X(left + i * side / 8), Z(top + side))
+        c.moveTo(X(left), Z(top + i * side / 8))
+        c.lineTo(X(left + side), Z(top + i * side / 8))
+        c.stroke()
+      }
+      c.strokeStyle = '#f9e6a085'
+      c.strokeRect(X(left), Z(top), side * k, side * k)
+    }
+    const label = (text: string, x: number, z: number) => {
+      c.font = k < 1 ? 'bold 11px "Songti SC",serif' : 'bold 14px "Songti SC",serif'
+      c.textAlign = 'center'
+      c.lineWidth = 4
+      c.strokeStyle = '#223f36ec'
+      c.strokeText(text, x, z)
+      c.fillStyle = '#fff6cf'
+      c.fillText(text, x, z)
+    }
+    if (!small) {
+      for (const id of j.data.visited) {
+        if (k < 0.77) continue
+        const region = regions[id]
+        label(region.name, X(region.x), Z(region.z))
+      }
+    }
+    for (const id of siteIds) {
+      if (!known(id)) continue
+      const site = sites[id], found = j.data.found.includes(id)
+      const x = X(site.x), z = Z(site.z)
+      c.save()
+      c.translate(x, z)
+      if (small) c.scale(0.6, 0.6)
+      c.fillStyle = found ? '#ffe6a5' : '#30463c'
+      c.strokeStyle = found ? '#733a24' : '#deebc7'
+      c.lineWidth = 1.6
+      c.beginPath()
+      c.arc(0, 0, 10, 0, tau)
+      c.fill()
+      c.stroke()
+      c.fillStyle = c.strokeStyle
+      c.textAlign = 'center'
+      c.font = 'bold 13px Georgia,serif'
+      c.fillText(symbols[id], 0, 4)
+      c.restore()
+      if (!small && found) label(site.name, x, z + (k < 1 ? 22 : 26))
+    }
+    const target = !inside(w.position) ? sites[nearestSite(w.position)] : j.data.target
+    if (target) {
+      let x = X(target.x), z = Z(target.z)
+      const ratio = small ? Math.max(1, Math.hypot(x, z) / (width / 2 - 10)) : 1
+      x /= ratio
+      z /= ratio
+      c.beginPath()
+      c.moveTo(X(w.position.x), Z(w.position.z))
+      c.lineTo(x, z)
+      c.strokeStyle = '#fff1ac'
+      c.lineWidth = 2
+      c.setLineDash([4, 4])
+      c.stroke()
+      c.setLineDash([])
+      c.fillStyle = '#be4e32'
+      c.beginPath()
+      c.arc(x, z, small ? 5 : 8, 0, tau)
+      c.fill()
+      c.stroke()
+    }
+    c.save()
+    c.translate(X(w.position.x), Z(w.position.z))
+    c.rotate(-w.heading)
+    if (small) c.scale(0.76, 0.76)
+    c.fillStyle = '#fff1b6'
+    c.lineJoin = 'round'
+    c.lineWidth = 2.6
+    c.strokeStyle = '#193f42'
+    c.beginPath()
+    c.moveTo(14, 0)
+    c.lineTo(-9, 9)
+    c.lineTo(-5, 0)
+    c.lineTo(-9, -9)
+    c.closePath()
+    c.fill()
+    c.stroke()
+    c.restore()
+  }
+
+  const pointers = new Map<number, Point>()
+  let tap: Point | null = null
+  const at = (e: MouseEvent) => {
+    const box = canvas.getBoundingClientRect()
+    return { x: e.clientX - box.left - box.width / 2, z: e.clientY - box.top - box.height / 2 }
+  }
+  function transform(before: Point, after: Point, factor: number) {
+    const k = scale()
+    zoom = clamp(zoom * factor, 0.75, 6)
+    const limit = Math.max(side, Math.abs(w.position.x), Math.abs(w.position.z))
+    focus.x = clamp(focus.x + before.x / k - after.x / scale(), -limit, limit + area.x)
+    focus.z = clamp(focus.z + before.z / k - after.z / scale(), -limit, limit)
+    draw()
+  }
+  canvas.onwheel = (e) => {
+    e.preventDefault()
+    transform(at(e), at(e), Math.exp(-e.deltaY * 0.002))
+  }
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId, at(e))
+    tap = pointers.size === 1 ? at(e) : null
+  }
+  canvas.onpointermove = (e) => {
+    const a = pointers.get(e.pointerId)
+    if (!a) return
+    const b = at(e)
+    const other = [...pointers.values()].find((p) => p !== a)
+    if (tap && Math.hypot(b.x - tap.x, b.z - tap.z) > 5) tap = null
+    if (other) {
+      const mid = (p: Point) => ({ x: (p.x + other.x) / 2, z: (p.z + other.z) / 2 })
+      const len = (p: Point) => Math.max(1, Math.hypot(p.x - other.x, p.z - other.z))
+      transform(mid(a), mid(b), len(b) / len(a))
+    } else if (!tap) transform(a, b, 1)
+    pointers.set(e.pointerId, b)
+  }
+  canvas.onpointerup = (e) => {
+    pointers.delete(e.pointerId)
+    if (!tap) return
+    const p = { x: focus.x + tap.x / scale(), z: focus.z + tap.z / scale() }
+    tap = null
+    const hit = siteIds.find((id) => known(id) && Math.hypot(p.x - sites[id].x, p.z - sites[id].z) * scale() < 15)
+    if (hit) onMark(sites[hit])
+    else if (inside(p)) onMark(p)
+    draw()
+  }
+  canvas.onpointercancel = (e) => {
+    pointers.delete(e.pointerId)
+    tap = null
+  }
+  return {
+    draw,
+    center(castle = false) {
+      tap = null
+      pointers.clear()
+      focus = castle ? { x: w.position.x, z: w.position.z } : { ...area }
+      zoom = castle ? 2 : 1
+      draw()
+    },
+  }
+}

@@ -1,0 +1,321 @@
+#journey, #guidance > *, #unlock, #discovery, #radar, #fold {
+  background: var(--glass);
+  border: 1px solid #ffdfa484;
+  color: var(--white);
+  box-shadow: 0 4px 18px #10252930;
+  border-radius: 30px;
+}
+#journey {
+  gap: 9px;
+  margin-top: 18px;
+  font-size: 14px;
+  letter-spacing: .1em;
+  padding: 10px 17px;
+  color: var(--gold);
+}
+#journey:hover, #book button:not(.gold):hover {
+  background: #255052;
+}
+#journey svg { width: 19px; height: 19px; }
+#radar {
+  position: absolute;
+  width: clamp(118px, 12vw, 182px);
+  aspect-ratio: 1;
+  right: var(--edge);
+  top: calc(max(env(safe-area-inset-top), 4.7vh) + 61px);
+  padding: 4px;
+  border-radius: 50%;
+}
+#map-button, #mini {
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  border-radius: 50%;
+}
+#map-button b {
+  position: absolute;
+  top: 8px;
+  color: #fff4ca;
+  font: bold 13px Georgia, serif;
+  text-shadow: 0 1px 3px #112b2d;
+}
+#fold {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 32px;
+  height: 32px;
+  font-size: 20px;
+}
+#radar.folded { width: 56px; }
+#radar.folded b { display: none; }
+#radar.folded #fold { right: 59px; bottom: 10px; }
+.exploring #altitude {
+  top: calc(max(env(safe-area-inset-top), 4.7vh) + 78px + clamp(118px, 12vw, 182px));
+}
+#guidance {
+  position: absolute;
+  top: calc(max(env(safe-area-inset-top), 4.5vh) + clamp(72px, 5.6vw, 115px));
+  left: var(--edge);
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+#guidance > * {
+  font-size: 13px;
+  padding: 8px 13px;
+  font-variant-numeric: tabular-nums;
+}
+#guidance #bells { color: var(--gold); }
+#guidance #region { font: bold 16px var(--font); letter-spacing: .22em; }
+#unlock, #discovery {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  padding: 11px 20px;
+  white-space: nowrap;
+  letter-spacing: .08em;
+}
+#unlock {
+  bottom: calc(4.6vh + 82px);
+  gap: 8px;
+}
+kbd {
+  font: 12px Georgia, serif;
+  border-radius: 4px;
+  border: 1px solid;
+  padding: 2px 5px;
+}
+#discovery {
+  top: max(env(safe-area-inset-top), 5vh);
+  font: bold 18px var(--font);
+  color: var(--gold);
+  animation: reveal .4s ease-out;
+}
+#region { animation: reveal .4s ease-out; }
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(8px); }
+}
+#book {
+  width: min(92vw, 780px);
+  max-height: 94dvh;
+  text-align: center;
+  padding: 20px 24px;
+  background: linear-gradient(155deg, #204749, #102c32);
+  border: 1px solid #e6c991;
+  box-shadow: inset 0 0 0 5px #193537, inset 0 0 0 6px #dfc68538, 0 15px 80px #061f2488;
+  overscroll-behavior: contain;
+}
+#book:has(#pages[hidden]) { width: min(92vw, 410px); }
+#book-close {
+  position: absolute;
+  right: 17px;
+  top: 16px;
+  font-size: 23px;
+  width: 35px;
+  height: 35px;
+}
+#welcome { padding: 18px 12px 6px; }
+#welcome h2, #stamp { color: var(--gold); }
+#welcome p { margin: 18px auto 23px; font-size: 15px; }
+#book .gold, #unlock {
+  color: #392f21;
+  background: linear-gradient(#fff2c3, #f5ce8e);
+  font-weight: 600;
+  border-radius: 30px;
+  padding: 11px 22px;
+}
+#book .gold:hover, #unlock:hover { background: #fff5da; }
+.tabs, .book-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.tabs button {
+  padding: 6px 12px;
+  font: bold 19px var(--font);
+  letter-spacing: .12em;
+  color: #c2d2c8;
+  border-bottom: 2px solid transparent;
+}
+.tabs button[aria-pressed=true] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+#counts {
+  font-size: 13px;
+  letter-spacing: .07em;
+  color: #ebe9d0;
+  margin: 12px 0;
+}
+#chart, #album {
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid #ffe6a363;
+  overflow: hidden;
+  height: clamp(222px, 54dvh, 510px);
+}
+#world { width: 100%; height: 100%; touch-action: none; }
+.north {
+  position: absolute;
+  top: 14px;
+  left: 22px;
+  color: var(--gold);
+  font: 18px Georgia, serif;
+  pointer-events: none;
+}
+#chart button {
+  position: absolute;
+  bottom: 12px;
+  background: #102d33e3;
+  font-size: 13px;
+  padding: 9px 14px;
+  border-radius: 20px;
+  border: 1px solid #fff2cc69;
+}
+#locate { right: 12px; }
+#unmark { left: 12px; }
+#album {
+  background: radial-gradient(ellipse at 29% 26%, #fff4cb, #dfbf88);
+  color: #49351b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7%;
+  text-align: left;
+}
+#postage {
+  width: min(32%, 24vh);
+  background: #fffae6;
+  padding: 11px;
+  border: 3px dashed #d4b880;
+  box-shadow: 3px 5px 12px #673f212e;
+  transform: rotate(-7deg);
+}
+#postage svg { width: 100%; height: auto; display: block; stroke: none; }
+#postage.missing svg { opacity: .18; filter: grayscale(1); }
+#album > div:last-child { width: 42%; }
+#album #stamp { color: #84351e; }
+#album #clue {
+  font: bold 19px/1.9 var(--font);
+  color: #56442a;
+}
+#book #map-tip { color: #deebdf; margin: 9px 0; }
+.book-actions { justify-content: flex-start; font-size: 14px; }
+.book-actions button { padding: 9px 10px; border-radius: 24px; }
+#restart { color: #b6cbc7; }
+#resume { margin-left: auto; }
+@media (max-width: 770px) {
+  #journey { padding: 8px 13px; margin-top: 12px; font-size: 13px; }
+  #guidance { top: max(83px, calc(env(safe-area-inset-top) + 62px)); }
+  #guidance > * { font-size: 11px; padding: 7px 9px; max-width: calc(100vw - 144px); }
+  #discovery {
+    top: auto;
+    bottom: 29%;
+    font-size: 14px;
+    max-width: 93vw;
+    text-align: center;
+    white-space: normal;
+    width: max-content;
+  }
+  #radar { width: 98px; top: max(76px, calc(env(safe-area-inset-top) + 52px)); }
+  .exploring #altitude { top: max(190px, calc(env(safe-area-inset-top) + 169px)); font-size: 11px; }
+  #unlock { bottom: 124px; font-size: 14px; }
+  #book { width: 96vw; padding: 16px 12px; }
+  #book-close { top: 11px; right: 10px; }
+  .tabs button { font-size: 15px; padding: 6px; }
+  .book-actions { font-size: 12px; gap: 0; }
+  .book-actions button, #book .gold { padding: 11px 10px; }
+  #book #map-tip { font-size: 11px; }
+  #chart { height: min(102vw, 53dvh); }
+  #album { flex-direction: column; text-align: center; }
+  #album > div:last-child { width: 88%; }
+  #album #clue { font-size: 16px; margin-top: 10px; }
+  #postage { width: min(42%, 21vh); }
+}
+@media (max-height: 540px) {
+  #radar { top: 62px; width: 80px; }
+  .exploring #altitude { top: 70px; right: calc(var(--edge) + 94px); }
+  #guidance { top: 77px; }
+  #guidance > * { padding: 5px 9px; font-size: 11px; }
+  #discovery { top: 5vh; bottom: auto; font-size: 13px; }
+  #unlock { bottom: 83px; }
+  #book { padding: 9px 14px; max-height: 98dvh; }
+  #book-close { top: 6px; right: 10px; }
+  .tabs { justify-content: start; gap: 0; }
+  .tabs button { font-size: 14px; padding: 5px 9px; }
+  #counts { position: absolute; top: 6px; right: 62px; font-size: 11px; }
+  #chart, #album { height: calc(97dvh - 132px); min-height: 160px; margin-top: 6px; }
+  #book #map-tip { font-size: 11px; margin: 3px 0; }
+  .book-actions button, #book .gold { padding: 8px 14px; }
+  #album { flex-direction: row; }
+  #album > div:last-child { width: 45%; }
+  #postage { width: 31vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #discovery, #region { animation: none; }
+}
+#album {
+  padding-top: 54px;
+  overflow: auto;
+}
+#stamp-list {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  display: flex;
+  background: #71431e16;
+  border-bottom: 1px solid #88603852;
+}
+#stamp-list button {
+  flex: 1;
+  padding: 14px 0;
+  font: bold 15px var(--font);
+  color: #795c3d;
+  border-bottom: 3px solid transparent;
+}
+#stamp-list button.owned::before { content: '✓ '; }
+#stamp-list button[aria-pressed=true], #book #stamp-list button:hover {
+  background: #fff3d0;
+  border-color: #b05432;
+  color: #803c21;
+}
+#souvenir {
+  background: radial-gradient(ellipse at 48% 30%, #ffefc6, #dcb276);
+  padding: 6% 4%;
+  color: #853a1e;
+  border-radius: 14px;
+}
+#souvenir h2 { font-size: clamp(26px,4vw,42px); }
+#souvenir p { color: #633e24; font: bold 16px/1.8 var(--font); }
+#collection {
+  display: flex;
+  justify-content: center;
+  gap: 3%;
+  margin: 6% 0;
+}
+#collection svg {
+  width: 21%;
+  height: auto;
+  stroke: none;
+  padding: 5px;
+  background: #fff7db;
+  box-shadow: 0 3px 9px #5a411d52;
+  transform: rotate(-5deg);
+}
+#collection svg:nth-child(even) { transform: rotate(5deg); }
+@media (max-width: 770px), (max-height: 540px) {
+  #album { padding-top: 38px; }
+  #stamp-list button { font-size: 12px; padding: 9px 0; }
+  #stamp { font-size: 18px; }
+  #album #clue { font-size: 14px; line-height: 1.6; margin-top: 6px; }
+  #postage { width: min(38%, 17vh); }
+  #collection svg { padding: 2px; }
+}
+@media (max-height: 540px) {
+  #souvenir { padding: 8px; }
+  #collection { margin: 10px 0; }
+  #collection svg { width: 18vh; }
+}

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { bindWings } from './wings'
 import { mount, unit } from './chassis'
 import type { Atmos } from './sky'
 
@@ -17,7 +18,8 @@ export async function castle(renderer: T.WebGLRenderer) {
     }
     return node
   }
-  const detail = mesh('Detail')
+  const source = mesh('Detail')
+  const detail = new T.SkinnedMesh(source.geometry, source.material)
   const distant = mesh('Distant')
   const legs = new T.SkinnedMesh(mesh('Legs').geometry, detail.material)
   legs.castShadow = legs.receiveShadow = true
@@ -39,6 +41,7 @@ export async function castle(renderer: T.WebGLRenderer) {
   legs.position.copy(detail.position)
   legs.scale.copy(detail.scale)
   hull.add(detail, legs)
+  const wings = bindWings(detail, distant.geometry, hull)
 
   // An 8K mip chain needs ~341 MiB. Only fetch it for sustained desktop close-ups.
   const device = navigator as Navigator & { deviceMemory?: number, connection?: { saveData?: boolean } }
@@ -49,6 +52,7 @@ export async function castle(renderer: T.WebGLRenderer) {
   return {
     hull,
     legs,
+    wings,
     update(cam: T.PerspectiveCamera, env: Atmos, ratio: number, dt: number) {
       // Hysteresis prevents flicker while orbiting the transition distance.
       const distance = cam.position.distanceTo(hull.position)

@@ -1,3 +1,5 @@
+import { travel } from './travel'
+import type { Journey } from './journey'
 import { Director } from './camera'
 import { Atmos } from './sky'
 import { Soundscape } from './sound'
@@ -15,6 +17,8 @@ const paths: Record<string, string> = {
   gear: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/>',
   film: '<rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/>',
   fly: '<path d="M21 3 3 10l8 3 3 8Z"/>',
+  wings: '<path d="M12 18 9 9 2 5l2 7 5 3m3 3 3-9 7-4-2 7-5 3"/>',
+  land: '<path d="M12 3v13m-5-5 5 5 5-5M4 21h16"/>',
   up: '<path d="m6 15 6-6 6 6"/>',
   yes: '<path d="m4 12 6 6L21 6"/>',
   pause: '<path stroke-width="4" d="M8 5v14M16 5v14"/>',
@@ -29,7 +33,7 @@ const paths: Record<string, string> = {
 }
 const icon = (name: string) => '<svg aria-hidden="true" viewBox="0 0 24 24">' + paths[name] + '</svg>'
 const $ = (id: string) => document.getElementById(id)!
-export function interfaceUI(d: Director, e: Atmos, sound: Soundscape) {
+export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: Journey) {
   const w = d.walker,
     help = document.querySelector('dialog')!
   let timer = 0
@@ -64,18 +68,22 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape) {
       ['gear', '机械特写'],
       ['film', '电影视角'],
       ['fly', '自由探索'],
+      ['wings', '驾驶跟随'],
     ],
   ]
   let auto = false,
     elapsed = 0
   function view(i: number) {
     close()
+    if (i === 3 || d.mode === 3) releaseStick()
     d.switchTo(i)
     refresh()
     if (i === 3)
       toast(touch ? '拖动环顾 · 方向键飞行 · 罗盘返回' : '拖动环顾 · WASD 飞行 · Q / E 升降 · R 返回')
     $('pad').hidden = !touch || i !== 3
-    $('compass').style.bottom = i === 3 && touch ? '229px' : ''
+    $('stick').hidden = !touch || i === 3
+    $('thrust').hidden = !touch
+    refreshDriving()
   }
   menus.forEach((opts, i) => {
     const wrap = document.createElement('div')
@@ -121,7 +129,33 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape) {
         b.innerHTML = icon(s) + t + (ids[i] === j ? icon('yes') : '')
       })
     })
-    $('walk').innerHTML = w.moving ? icon('pause') + '暂停行走' : icon('play') + '继续行走'
+    refreshDriving()
+  }
+  const stages = { ground: '起飞', prepare: '蓄力', takeoff: '起飞中', fly: '降落', brake: '减速', descend: '降落中', settle: '着陆' }
+  let lastState = ''
+  function refreshDriving() {
+    const stage = w.flight.stage
+    const state = [stage, w.moving, d.mode].join('/')
+    if (state === lastState) return
+    lastState = state
+    const free = d.mode === 3
+    const locked = stage !== 'ground' && stage !== 'fly'
+    const walk = $('walk') as HTMLButtonElement
+    const launch = $('flight') as HTMLButtonElement
+    walk.disabled = free
+    walk.innerHTML = w.moving ? icon('pause') + (stage === 'ground' ? '暂停行走' : '悬停') :
+      icon('play') + (stage === 'ground' ? '继续行走' : '巡航')
+    launch.disabled = free || locked
+    launch.innerHTML = icon(stage === 'fly' || stage === 'descend' ? 'land' : 'wings') + stages[stage]
+    $('altitude').hidden = free || stage === 'ground'
+    for (const btn of document.querySelectorAll<HTMLElement>('#thrust button:not(:last-child)')) {
+      btn.hidden = !free && stage !== 'fly'
+    }
+  }
+  $('flight').onclick = () => {
+    if (w.flight.stage === 'ground' && d.mode !== 4) view(4)
+    if (!w.toggleFlight()) toast('请到岸边降落')
+    refreshDriving()
   }
   $('walk').onclick = () => {
     w.moving = !w.moving
@@ -133,7 +167,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape) {
     const on = sound.toggle()
     $('audio').innerHTML = icon(on ? 'sound' : 'mute')
     $('audio').ariaLabel = on ? '关闭声音' : '开启声音'
-    $('audio').title = $('audio').ariaLabel + ' M'
+    $('audio').title = $('audio').ariaLabel + ' V'
   }
   $('full').innerHTML = icon('full')
   $('full').onclick = async () => {
@@ -152,6 +186,8 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape) {
   $('help').innerHTML = icon('help')
   $('help').onclick = () => {
     d.keys.clear()
+    releaseStick()
+    d.release()
     help.showModal()
   }
   $('close').innerHTML = icon('close')
@@ -162,50 +198,90 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape) {
   $('hide').innerHTML = icon('eye')
   $('hide').onclick = () => {
     close()
+    releaseStick()
+    d.keys.clear()
     const hide = ($('hud').hidden = !$('hud').hidden)
     $('hide').classList.toggle('quiet', hide)
     $('hide').ariaLabel = hide ? '显示界面' : '隐藏界面'
     if (hide) toast(touch ? '轻触右下角恢复界面' : '按 H 恢复界面')
   }
+  const stick = $('stick')
+  const knob = stick.querySelector('i')!
+  let pointer: number | null = null
+  function releaseStick() {
+    pointer = null
+    d.stick.set(0, 0)
+    knob.style.transform = ''
+  }
+  function drag(ev: PointerEvent) {
+    if (ev.pointerId !== pointer) return
+    const box = stick.getBoundingClientRect()
+    const radius = box.width * 0.32
+    d.stick.set(box.left + box.width / 2 - ev.clientX, box.top + box.height / 2 - ev.clientY)
+    d.stick.clampLength(0, radius)
+    knob.style.transform = 'translate(' + -d.stick.x + 'px,' + -d.stick.y + 'px)'
+    d.stick.divideScalar(radius)
+    if (Math.abs(d.stick.x) < 0.15) d.stick.x = 0
+    if (Math.abs(d.stick.y) < 0.15) d.stick.y = 0
+  }
+  stick.onpointerdown = (ev) => {
+    if (pointer !== null) return
+    pointer = ev.pointerId
+    stick.setPointerCapture(ev.pointerId)
+    drag(ev)
+  }
+  stick.onpointermove = drag
+  stick.onlostpointercapture = releaseStick
+  window.addEventListener('blur', releaseStick)
   for (const btn of document.querySelectorAll<HTMLElement>('[data-key]')) {
     btn.onpointerdown = (e) => {
       btn.setPointerCapture(e.pointerId)
       d.keys.add(btn.dataset.key!)
     }
-    btn.onpointerup = btn.onpointercancel = () => d.keys.delete(btn.dataset.key!)
+    btn.onlostpointercapture = btn.onpointerup = btn.onpointercancel = () => d.keys.delete(btn.dataset.key!)
   }
   document.addEventListener('pointerdown', (e) => {
     if (!(e.target as HTMLElement).closest('.select')) close()
   })
+  const trip = travel(journey, d, sound, () => {
+    close()
+    releaseStick()
+    d.keys.clear()
+    d.pointers.clear()
+    d.release()
+    $('toast').hidden = true
+  }, view)
   window.onkeydown = (ev) => {
     if (help.open || ev.metaKey || ev.ctrlKey || ev.altKey) return
+    if (trip.key(ev)) return
     const k = ev.code
-    if (k === 'Space') ev.preventDefault()
+    if (k === 'Space' || k.startsWith('Arrow')) ev.preventDefault()
     if (ev.repeat) return
     d.keys.add(k)
-    if (k === 'Space') $('walk').click()
-    if (k === 'KeyC') view((d.mode + 1) % 4)
+    if (k === 'Space') $('flight').click()
+    if (k === 'KeyP') $('walk').click()
+    if (k === 'KeyC') view((d.mode + 1) % 5)
     if (k === 'KeyR') view(0)
-    if (k === 'KeyM') $('audio').click()
+    if (k === 'KeyV') $('audio').click()
     if (k === 'KeyF') $('full').click()
     if (k === 'KeyH' || (k === 'Escape' && $('hud').hidden)) $('hide').click()
     if (k === 'Escape') close()
-    if (k === 'KeyS' && d.mode !== 3) {
-      w.moving = false
-      refresh()
-    }
-    if (k === 'KeyW' && d.mode !== 3) {
-      w.moving = true
-      refresh()
-    }
   }
   window.onkeyup = (ev) => d.keys.delete(ev.code)
+  $('stick').hidden = $('thrust').hidden = !touch
   refresh()
-  return (dt: number) => {
+  function update(dt: number) {
+    trip.update(dt)
+    refreshDriving()
+    if (!$('altitude').hidden) {
+      const label = '离地 ' + w.flight.height.toFixed(1) + ' m'
+      if ($('altitude').textContent !== label) $('altitude').textContent = label
+    }
     if (auto && (elapsed += dt) >= 25) {
       elapsed -= 25
       e.time = (e.time + 1) % 4
     }
     $('dial').setAttribute('transform', 'rotate(' + (-d.angle * 180) / Math.PI + ')')
   }
+  return { update, get paused() { return trip.paused } }
 }

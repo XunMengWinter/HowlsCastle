@@ -1,3 +1,5 @@
+import { field, roadDistance, shore, woodland } from './world'
+import type { Flight } from './flight'
 import * as T from 'three'
 import { v, ground, noise, cos, sin, tau, random, hash } from './math'
 const green = new T.Color(0x469638),
@@ -11,11 +13,14 @@ function tint(x: number, z: number, c: T.Color) {
     .lerp(green, Math.min(1, u * 1.84))
     .lerp(sunlit, Math.max(0, u * 2 - 0.88))
 }
+const exploring = { value: 0 }
+const wash = { value: 0 }
 const time = { value: 0 }
 const anchor = { value: v() }
 const feet = { value: [v(), v(), v(), v()] }
 function cloudShadow(s: T.WebGLProgramParametersWithUniforms) {
   s.uniforms.feet = feet
+  s.uniforms.exploring = exploring
   s.uniforms.anchor = anchor
   s.uniforms.time = time
   s.vertexShader =
@@ -24,7 +29,7 @@ function cloudShadow(s: T.WebGLProgramParametersWithUniforms) {
   s.fragmentShader =
     `
  varying vec3 posWS;
- uniform vec3 anchor,feet[4]; uniform float time;
+ uniform vec3 anchor,feet[4]; uniform float time, exploring;
  float hash21(vec2 p){
    vec3 p3=fract(vec3(p.xyx)*.1031);
    p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);
@@ -41,9 +46,14 @@ function cloudShadow(s: T.WebGLProgramParametersWithUniforms) {
  vec2 p=posWS.xz;
  float band=grain(p*.047+time*.012)*.64+grain(p*.12)*.27+.12*grain(p*.5);
  float sunlit=smoothstep(.28,.67,band);
- float shade=1.-.32*(1.-smoothstep(1.,7.5,length(p-anchor.xz)));
+ float shade=1.-.32*(1.-smoothstep(1.,7.5,distance(posWS,anchor)));
  for(int i=0;i<4;i++){
    shade*=1.-.61*(1.-smoothstep(.32,1.72,distance(feet[i],posWS)));
+ }
+ if(exploring>.5) {
+   vec2 mill=p-vec2(67.,-14.);
+   shade*=.52+.48*smoothstep(2.4,6.8,length(mill));
+   shade*=.66+.34*smoothstep(0.,2.6,length(p-vec2(58.,-8.)));
  }
  float flecks=grain(p*vec2(4.,8.))-.5;
  diffuseColor.rgb*=shade*mix(vec3(.56,.71,.84),vec3(1.11,1.04,.99),sunlit)*(.91+.27*grain(p*vec2(.9,2.2))+.34*flecks);
@@ -56,8 +66,9 @@ function plants() {
   material.onBeforeCompile = (s) => {
     cloudShadow(s)
     s.uniforms.t = time
+    s.uniforms.wash = wash
     s.vertexShader =
-      'attribute float flex; uniform float t;\n' +
+      'attribute float flex; uniform float t, wash, exploring; uniform vec3 anchor;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
@@ -65,6 +76,12 @@ function plants() {
     float wave=sin(position.x*.83+position.z*.55+t*2.3)+.4*sin(position.z*1.7+t*4.);
     transformed.x+=(wave*.086-.12)*flex;
     transformed.z+=cos(position.x+position.z+t*1.8)*.045*flex;
+    vec2 radial=position.xz-anchor.xz;
+    float gust=wash*flex*(1.-smoothstep(5.,16.,length(radial)));
+    transformed.xz+=radial*gust*.042;
+    transformed.y-=gust*.22;
+    float verge=abs(position.z+.14*position.x-2.5*sin(position.x*.11));
+    if(position.x>-4. && position.x<67.) transformed.y-=exploring*flex*1.1*(1.-smoothstep(1.6,2.4,verge));
     transformed.y-=smoothstep(32.,46.,distance(cameraPosition,position))*.95*flex;
    `,
       )
@@ -75,7 +92,7 @@ function plants() {
   }
   return material
 }
-function patch(ix: number, iz: number, mat: T.Material) {
+function patch(ix: number, iz: number, mat: T.Material, active: boolean) {
   const rand = random((hash(ix, iz) * 4294967296) >>> 0),
     colors: number[] = [],
     pos: number[] = [],
@@ -96,6 +113,7 @@ function patch(ix: number, iz: number, mat: T.Material) {
     const x = (ix + rand()) * 16,
       z = (iz + rand()) * 16,
       y = ground(x, z) - 0.046
+    if (active && (shore(x, z) < 1 || field(x, z) || roadDistance(x, z) < 2.1)) continue
     tint(x, z, col)
     const h = (0.25 + rand() * 0.41) * (0.45 + noise(x * 0.44, z * 0.44))
     const a = rand() * tau
@@ -181,7 +199,7 @@ function fir() {
   return g
 }
 const pine = fir()
-function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material) {
+function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, active: boolean) {
   const group = new T.Group()
   const size = 80,
     n = 80
@@ -189,11 +207,18 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material) 
   const p = geo.attributes.position,
     col = new T.Color(),
     colors = []
+  const sand = new T.Color(0xd8b67b), gold = new T.Color(0xe2a437), shade = new T.Color(0x215745)
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + ix * size,
       z = p.getZ(i) + iz * size
     p.setXYZ(i, x, ground(x, z), z)
     tint(x, z, col)
+    if (active) {
+      col.lerp(shade, 1 - T.MathUtils.smoothstep(woodland(x, z), 0.7, 1.15))
+      if (field(x, z)) col.copy(gold).multiplyScalar(0.94 + Math.sin(x * 2) * 0.16)
+      col.lerp(sand, 1 - T.MathUtils.smoothstep(shore(x, z), 0, 6))
+      col.lerp(sand, 1 - T.MathUtils.smoothstep(roadDistance(x, z) + hash(x, z) * 0.55, 1.9, 3.3))
+    }
     col.multiplyScalar(0.9 + 0.2 * hash(i, 100))
     colors.push(col.r, col.g, col.b)
   }
@@ -217,6 +242,8 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material) 
         y = ground(a, b)
       {
         const w = h * (0.55 + rand() * 0.46)
+        const color = rand()
+        if (active && (shore(a, b) < 8 || field(a, b) || roadDistance(a, b) < 13 || woodland(a, b) < 1)) continue
         dummy.position.set(a, y - 0.64, b)
         dummy.scale.set(w, h, w)
         dummy.updateMatrix()
@@ -234,11 +261,12 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material) 
               z = p.getZ(m) - b + 0.26 * h
             occlusion[m] = Math.min(0.73, occlusion[m] + 0.58 * Math.exp(-(x * x * 11 + z * z * 5) / (h * h)))
           }
-        trees.setColorAt(j++, col.setHex(0x153e40).lerp(green, rand() * 0.34))
+        trees.setColorAt(j++, col.setHex(0x153e40).lerp(green, color * 0.34))
       }
     }
   }
   geo.setAttribute('canopy', new T.BufferAttribute(occlusion, 1))
+  trees.count = j
   group.add(trees)
   return { group, trees }
 }
@@ -260,38 +288,47 @@ export function meadow(scene: T.Scene) {
       )
   }
   forest.onBeforeCompile = (s) => {
+    s.uniforms.exploring = exploring
     s.uniforms.anchor = anchor
     s.vertexShader =
-      'uniform vec3 anchor;\n' +
+      'uniform vec3 anchor; uniform float exploring;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
    vec3 transformed=position;
    vec2 loc=instanceMatrix[3].xz;
    float fade=smoothstep(19.,43.,distance(loc,anchor.xz))*smoothstep(7.,23.,distance(loc,cameraPosition.xz));
-   transformed.y*=fade;
+   float clearing=distance(loc,vec2(clamp(loc.x,0.,79.),-.14*clamp(loc.x,0.,79.)));
+   transformed.y*=fade*mix(1.,smoothstep(15.,26.,clearing),exploring);
   `,
       )
   }
   const grass = new Map<string, T.Mesh>(),
     tiles = new Map<string, ReturnType<typeof landscape>>()
   let old = ''
-  return (cam: T.Vector3, t: number, castle: T.Vector3, steps: { position: T.Vector3 }[]) => {
+  return (cam: T.Vector3, t: number, castle: T.Vector3, steps: { position: T.Vector3 }[], flight: Flight, active: boolean) => {
+    exploring.value = +active
     time.value = t
     anchor.value = castle
-    steps.forEach(({ position }, i) => (feet.value[i] = position))
+    wash.value = flight.spread * (1 - T.MathUtils.smoothstep(flight.height, 1, 9)) *
+      (0.63 + 0.37 * sin(flight.beat))
+    steps.forEach(({ position }, i) => {
+      feet.value[i].copy(position)
+      feet.value[i].y += flight.height
+    })
     const a = Math.floor(cam.x / 16),
       b = Math.floor(cam.z / 16)
-    if (old !== a + ',' + b) {
-      old = a + ',' + b
+    const tileKey = a + ',' + b + ':' + active
+    if (old !== tileKey) {
+      old = tileKey
       const keep = new Set<string>()
       for (let i = a - 3; i <= a + 3; i++)
         for (let j = b - 3; j <= b + 3; j++) {
           if ((i - a) ** 2 + (j - b) ** 2 > 13) continue
-          const key = i + ',' + j
+          const key = i + ',' + j + ':' + active
           keep.add(key)
           if (!grass.has(key)) {
-            const m = patch(i, j, field)
+            const m = patch(i, j, field, active)
             grass.set(key, m)
             scene.add(m)
           }
@@ -308,10 +345,10 @@ export function meadow(scene: T.Scene) {
         z = Math.round(cam.z / 80)
       for (let i = x - 3; i <= x + 3; i++)
         for (let j = z - 3; j <= z + 3; j++) {
-          const key = i + ',' + j
+          const key = i + ',' + j + ':' + active
           keep.add(key)
           if (!tiles.has(key)) {
-            const m = landscape(i, j, mat, forest)
+            const m = landscape(i, j, mat, forest, active)
             tiles.set(key, m)
             scene.add(m.group)
           }

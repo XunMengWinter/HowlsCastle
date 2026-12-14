@@ -1,0 +1,200 @@
+import type { Walker } from './walk.ts'
+import { area, boxes, cell, distance, grid, inside, regionAt, regionIds, safeGround, sites, siteIds, tile,
+  type Point, type Region, type Site } from './world.ts'
+
+export const slot = 'howls-castle.journey'
+
+function blank() {
+  return {
+    version: 2, world: 'four-regions-1', seed: 789,
+    safe: { x: 0, z: 0, heading: 0 },
+    visited: [] as Region[], found: [] as Site[], opened: [] as Region[], completed: false,
+    target: null as Point | null, fog: Array<number>(grid * grid).fill(0),
+  }
+}
+type RecordData = ReturnType<typeof blank>
+function point(p: Point) {
+  return p && Number.isFinite(p.x) && Number.isFinite(p.z)
+}
+function validIds(ids: unknown, known: string[]) {
+  return Array.isArray(ids) && ids.every((id) => known.includes(id)) && new Set(ids).size === ids.length
+}
+function restore(raw: string): RecordData {
+  const data = JSON.parse(raw)
+  const ref = blank()
+  const legacy = data?.version === 1 && data.world === 'windmill-1'
+  if (!data || data.seed !== ref.seed || !Array.isArray(data.fog) ||
+    data.fog.length !== (legacy ? 56 * 56 : grid * grid) ||
+    !data.fog.every((n: unknown) => n === 0 || n === 1) ||
+    (data.target !== null && (!point(data.target) || !inside(data.target))) ||
+    (data.safe !== null && (!point(data.safe) || !Number.isFinite(data.safe.heading) ||
+      Math.max(Math.abs(data.safe.x), Math.abs(data.safe.z)) > 1e7))) {
+    throw new Error('不兼容的旅行记录')
+  }
+  if (!data.safe || !safeGround(data.safe)) data.safe = ref.safe
+  if (legacy) {
+    if (!['prairie', 'village', 'windChime'].every((k) => typeof data[k] === 'boolean')) throw Error('旧记录损坏')
+    if (data.prairie) ref.visited.push('prairie')
+    if (data.village) ref.found.push('village')
+    if (data.windChime) ref.opened.push('prairie')
+    ref.safe = data.safe
+    ref.target = data.target
+    // Both maps use four-metre cells. Copy by world coordinates, not array index.
+    data.fog.forEach((seen: number, i: number) => {
+      const p = tile({ x: -80 + i % 56 * 4, z: -112 + Math.floor(i / 56) * 4 })
+      ref.fog[p.z * grid + p.x] = seen
+    })
+    return ref
+  }
+  if (data.version !== ref.version || data.world !== ref.world ||
+      !validIds(data.visited, regionIds) || !validIds(data.found, siteIds) || !validIds(data.opened, regionIds) ||
+      data.completed !== (data.found.length === siteIds.length && data.opened.length === regionIds.length)) {
+    throw Error('探索进度损坏')
+  }
+  return data
+}
+
+type Store = Pick<Storage, 'getItem' | 'setItem'>
+export class Journey {
+  data = blank()
+  active = false
+  exists = false
+  damaged = false
+  temporary = false
+  fogVersion = 0
+  private elapsed = 0
+  private dwell = 0
+  private current: Region | null = null
+  celebration = false
+  private previous?: Point
+  private store?: Store
+
+  constructor(storage: () => Store = () => window.localStorage) {
+    let raw: string | null
+    try {
+      this.store = storage()
+      raw = this.store.getItem(slot)
+    } catch {
+      this.temporary = true
+      return
+    }
+    if (raw === null) return
+    try {
+      this.data = restore(raw)
+      this.exists = true
+    } catch {
+      this.damaged = true
+    }
+  }
+  start(reset = false) {
+    if (this.damaged && !reset) return false
+    if (reset) {
+      this.data = blank()
+      this.damaged = this.exists = false
+    }
+    this.active = true
+    this.dwell = this.elapsed = 0
+    this.previous = undefined
+    this.current = null
+    this.celebration = false
+    this.fogVersion++
+    this.exists = true
+    this.save()
+    return true
+  }
+  save() {
+    if (!this.active || this.damaged || this.temporary) return
+    try {
+      this.store!.setItem(slot, JSON.stringify(this.data))
+    } catch {
+      this.temporary = true
+    }
+  }
+  leave() {
+    this.save()
+    this.active = false
+  }
+  mark(p: Point | null) {
+    if (!this.active || (p && !inside(p))) return
+    this.data.target = p && { x: p.x, z: p.z }
+    this.save()
+  }
+  nearby(w: Walker, radius = 30) {
+    if (!this.active) return
+    return regionIds.find((id) => !this.data.opened.includes(id) && distance(w.position, boxes[id]) <= radius)
+  }
+  canOpen(w: Walker) {
+    return w.flight.stage === 'ground' && !!this.nearby(w, 12)
+  }
+  private checkCompletion() {
+    const d = this.data
+    if (!d.completed && d.found.length === siteIds.length && d.opened.length === regionIds.length) {
+      d.completed = true
+      this.celebration = true
+    }
+  }
+  open(w: Walker) {
+    const id = this.nearby(w, 12)
+    if (!id || w.flight.stage !== 'ground') return false
+    this.data.opened.push(id)
+    this.checkCompletion()
+    this.save()
+    return true
+  }
+  private reveal(p: Point, radius: number) {
+    if (!inside(p)) return
+    const center = tile(p)
+    const n = Math.ceil(radius / cell)
+    for (let z = Math.max(0, center.z - n); z <= Math.min(grid - 1, center.z + n); z++) {
+      for (let x = Math.max(0, center.x - n); x <= Math.min(grid - 1, center.x + n); x++) {
+        const i = z * grid + x
+        if (this.data.fog[i]) continue
+        const dx = (x + 0.5) * cell + area.x - area.radius - p.x
+        const dz = (z + 0.5) * cell + area.z - area.radius - p.z
+        if (dx * dx + dz * dz <= radius * radius) {
+          this.data.fog[i] = 1
+          this.fogVersion++
+        }
+      }
+    }
+  }
+  update(w: Walker, dt: number) {
+    if (!this.active) return []
+    const { position: p, heading, flight } = w
+    const events: string[] = []
+    if (flight.stage === 'ground' && safeGround(p)) this.data.safe = { x: p.x, z: p.z, heading }
+    const radius = flight.height > 0 ? 65 : 35
+    const prev = this.previous ?? p
+    const steps = Math.max(1, Math.ceil(distance(p, prev) / cell))
+    for (let i = 1; i <= steps; i++) {
+      const x = prev.x + (p.x - prev.x) * i / steps, z = prev.z + (p.z - prev.z) * i / steps
+      this.reveal({ x, z }, radius)
+      for (const id of siteIds) {
+        if (!this.data.found.includes(id) && distance({ x, z }, sites[id]) <= 25) {
+          this.data.found.push(id)
+          events.push('发现' + sites[id].name + ' · 地标 ' + this.data.found.length + '/' + siteIds.length)
+          this.checkCompletion()
+        }
+      }
+      if (this.data.target && distance({ x, z }, this.data.target) <= 15) {
+        this.data.target = null
+        events.push('已抵达目的地')
+      }
+    }
+    this.previous = { x: p.x, z: p.z }
+    const region = regionAt(p)
+    if (this.current !== region) this.dwell = 0
+    this.current = region
+    this.dwell += dt
+    if (region && this.dwell >= 1 && !this.data.visited.includes(region)) {
+      this.data.visited.push(region)
+      events.push(region)
+    }
+    this.elapsed += dt
+    if (events.length || this.elapsed >= 5) {
+      this.save()
+      this.elapsed = 0
+    }
+    return events
+  }
+}

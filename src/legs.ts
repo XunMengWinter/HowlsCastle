@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { joints, unit } from './chassis.ts'
+import { foldHeight } from './flight.ts'
 import { normal, v } from './math.ts'
 import type { Walker } from './walk.ts'
 
@@ -58,7 +59,11 @@ export function bindLegs(mesh: T.SkinnedMesh, hull: T.Group, walker: Walker) {
     const axis = ankle.clone().sub(hip).normalize()
     const pole = knee.clone().sub(hip)
     pole.addScaledVector(axis, -pole.dot(axis)).normalize()
-    return { hip, upper, shin, foot, pole, height: ankle.y - (sole * unit - 1) }
+    const folded = ankle.clone().lerp(hip, 0.32)
+    folded.x -= 0.54
+    folded.y += 0.45
+    const curled = new T.Quaternion().setFromAxisAngle(v(0, 0, 1), -0.48)
+    return { hip, upper, shin, foot, pole, folded, curled, height: ankle.y - (sole * unit - 1) }
   })
   hull.add(...bones)
   hull.updateMatrixWorld()
@@ -72,11 +77,16 @@ export function bindLegs(mesh: T.SkinnedMesh, hull: T.Group, walker: Walker) {
     inv.copy(hull.matrixWorld).invert()
     rotation.copy(hull.quaternion).invert()
     walker.feet.forEach((p, i) => {
-      const { hip, upper, shin, foot, pole, height } = legs[i]
+      const { hip, upper, shin, foot, pole, folded, curled, height } = legs[i]
       const slope = normal(p.position.x, p.position.z)
       foot.quaternion.setFromUnitVectors(up, slope)
         .multiply(yaw.setFromAxisAngle(up, p.yaw)).premultiply(rotation)
-      const ankle = foot.position.copy(p.position).addScaledVector(slope, height).applyMatrix4(inv)
+      const clearance = Math.max(0, walker.flight.height - p.extension)
+      const tuck = smooth(clearance, 0, foldHeight - p.extension)
+      foot.quaternion.slerp(curled, tuck)
+      const ankle = foot.position.copy(p.position).addScaledVector(slope, height)
+      ankle.y += clearance
+      ankle.applyMatrix4(inv).lerp(folded, tuck)
       const distance = axis.subVectors(ankle, hip).length()
       axis.normalize()
       // Project the original outward knee direction onto the current bend plane.

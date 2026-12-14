@@ -11,10 +11,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/standalone.mjs",
+    "deploy": "tsc --noEmit && vite build && cf deploy ./dist",
     "preview": "vite preview",
     "model": "node scripts/model.mjs",
-    "check": "node scripts/check.mjs",
-    "test": "node --experimental-strip-types scripts/walk-test.mjs && node --experimental-strip-types scripts/legs-test.mjs"
+    "check": "node --experimental-strip-types scripts/check.mjs",
+    "test": "node --experimental-strip-types scripts/walk-test.mjs && node --experimental-strip-types scripts/legs-test.mjs && node --experimental-strip-types scripts/flight-test.mjs && node --experimental-strip-types scripts/journey-test.mjs && node --experimental-strip-types scripts/regions-test.mjs"
   },
   "dependencies": {
     "three": "0.180.0"
@@ -23,6 +24,7 @@
     "@gltf-transform/core": "^4.2.0",
     "@gltf-transform/extensions": "^4.5.1",
     "@types/three": "^0.180.0",
+    "cf": "^1.1.0",
     "meshoptimizer": "1.1.1",
     "playwright": "^1.56.0",
     "typescript": "^5.9.0",

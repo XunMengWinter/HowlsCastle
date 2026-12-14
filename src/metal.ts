@@ -102,15 +102,17 @@ export function rig(mesh: T.SkinnedMesh, hull: T.Group, walker: Walker) {
   })
   const animateLegs = bindLegs(mesh, hull, walker)
   return (t: number) => {
-    const { position, heading, phase, speed } = walker
+    const { position, heading, phase, speed, flight } = walker
     hull.position.copy(position)
     hull.position.y = walker.y + 0.036 * sin(t * 1.8)
     // Average the slope across the stance, not the small bumps below the centre.
     const { x, z } = position
     const slope = v(ground(x - 5, z) - ground(x + 5, z), 10, ground(x, z - 5) - ground(x, z + 5)).normalize()
+    slope.lerp(v(0, 1), flight.tuck).normalize()
     hull.position.addScaledVector(slope, 8)
     hull.position.y -= 8
-    hull.rotation.set(0.014 * sin(tau * phase) * speed, heading, 0.012 * cos(tau * phase * 2) * speed, 'YXZ')
+    hull.rotation.set(flight.bank + 0.014 * sin(tau * phase) * speed, heading,
+      flight.pitch + 0.012 * cos(tau * phase * 2) * speed, 'YXZ')
     hull.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(v(0, 1), slope))
     wheels.forEach((o, i) => (o.rotation.z = (i === 2 ? 1.6 : -0.65) * (t + phase * 1.7)))
     hull.updateMatrixWorld()

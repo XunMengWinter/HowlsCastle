@@ -69,6 +69,7 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     vec2 uv=vec2(.5+(a-.89)*.63662+clock*.00165,h*1.56+.017);
     vec3 day=texture2D(cloud,uv).rgb;
     day=mix(day,vec3(.066,.32,.74),smoothstep(.57,.94,h));
+    day=mix(day,vec3(.56,.78,.90),1.-smoothstep(-.06,.035,d.y));
     float c=smoothstep(.39,1.,day.r);
     float low=exp(-h*4.);
     vec3 sky=mix(vec3(.205,.24,.55),vec3(1.,.55,.32),low);

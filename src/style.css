@@ -188,6 +188,7 @@ nav {
   padding: 7px;
   border-radius: 40px;
   border-color: #f2d798aa;
+  z-index: 1;
   pointer-events: auto;
   white-space: nowrap;
   align-items: center;
@@ -207,7 +208,8 @@ nav {
   background: #fff2d340;
 }
 .select > button,
-#walk {
+#walk,
+#flight {
   height: 46px;
   gap: 11px;
   padding: 0 23px;
@@ -231,16 +233,17 @@ nav {
 .options button:hover {
   background: #ffffff16;
 }
-#walk {
+#flight {
   background: #ffe6ad;
   color: #372d1c;
   font-weight: 600;
   padding: 0 21px;
   gap: 8px;
 }
-#walk:hover {
+#flight:hover {
   background: #fff1d3;
 }
+#flight svg,
 #walk svg {
   width: 19px;
 }
@@ -301,6 +304,31 @@ dialog p {
   line-height: 1.85;
   color: #e5e6db;
   margin-bottom: 0;
+}
+dialog .credit {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #fff2d326;
+  font-size: 12px;
+  color: #c8d3cb;
+}
+dialog .credit a {
+  color: var(--gold);
+  text-decoration: underline;
+  text-decoration-color: #ffe2a466;
+  text-underline-offset: 3px;
+  transition:
+    color 0.18s,
+    text-decoration-color 0.18s;
+}
+dialog .credit a:hover {
+  color: var(--white);
+  text-decoration-color: var(--white);
+}
+dialog .credit a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 3px;
 }
 dl {
   font-size: 14px;
@@ -367,6 +395,69 @@ dd {
 #pad button:nth-child(2) {
   grid-column: 1;
 }
+#walk {
+  color: var(--gold);
+  min-width: 9em;
+}
+#flight {
+  min-width: 7em;
+}
+#walk:hover {
+  background: #ffffff16;
+}
+button:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+#altitude {
+  position: absolute;
+  top: calc(max(env(safe-area-inset-top), 4.7vh) + 60px);
+  right: var(--edge);
+  background: #122e38a8;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 30px;
+}
+#stick, #thrust {
+  position: absolute;
+  bottom: max(112px, calc(env(safe-area-inset-bottom) + 82px));
+  touch-action: none;
+  pointer-events: auto;
+}
+#stick {
+  left: var(--edge);
+  width: 106px;
+  height: 106px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #fff6d391;
+  border-radius: 50%;
+  background: #142d3744;
+  box-shadow: inset 0 0 0 8px #fff6d314;
+}
+#stick i {
+  border-radius: 50%;
+  width: 40%;
+  height: 40%;
+  background: radial-gradient(circle at 42% 28%, #fff6d3, #e7bd78);
+  box-shadow: 0 3px 9px #10252966;
+}
+#thrust {
+  right: var(--edge);
+  display: grid;
+  gap: 7px;
+}
+#thrust button {
+  width: 46px;
+  height: 46px;
+  touch-action: none;
+  background: #122e38aa;
+  font-size: 21px;
+}
+#thrust button:last-child {
+  font-size: 13px;
+}
 @keyframes pulse {
   50% {
     opacity: 0.5;
@@ -379,9 +470,10 @@ dd {
     opacity: 0;
   }
 }
-@media (max-width: 860px), (max-height: 540px) {
+@media (max-width: 960px), (max-height: 540px) {
   .select > button,
-  #walk {
+  #walk,
+  #flight {
     font-size: 13px;
     padding: 0 13px;
     gap: 7px;
@@ -405,7 +497,7 @@ dd {
     gap: 8px;
   }
 }
-@media (max-width: 680px) {
+@media (max-width: 770px) {
   :root {
     --edge: 16px;
   }
@@ -435,15 +527,16 @@ dd {
     justify-content: space-around;
   }
   .select > button,
-  #walk {
+  #walk,
+  #flight {
     flex-direction: column;
     height: 53px;
     gap: 3px;
     font-size: 11px;
     padding: 0;
     letter-spacing: 0;
-    width: 21vw;
-    max-width: 96px;
+    width: 17vw;
+    max-width: 80px;
   }
   #selectors {
     flex: 1;
@@ -452,8 +545,14 @@ dd {
   .select > button svg:last-child {
     display: none;
   }
-  #walk {
-    width: 60px;
+  #walk,
+  #flight {
+    min-width: 0;
+    width: 18vw;
+    max-width: 75px;
+  }
+  .select:nth-child(2) .options {
+    left: 70%;
   }
   .select:first-child .options {
     left: 0;
@@ -473,5 +572,45 @@ dd {
   }
   #toast {
     bottom: 84px;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 770px) {
+  #compass {
+    bottom: max(225px, calc(env(safe-area-inset-bottom) + 195px));
+  }
+  #hide {
+    bottom: max(275px, calc(env(safe-area-inset-bottom) + 245px));
+  }
+  #toast {
+    bottom: 112px;
+  }
+}
+@media (pointer: coarse) and (max-height: 540px) {
+  #stick, #thrust, #pad {
+    bottom: 88px;
+  }
+  #compass, #hide {
+    bottom: 12px;
+  }
+  #altitude {
+    top: 65px;
+  }
+}
+@media (max-width: 770px) and (max-height: 540px) {
+  nav {
+    width: min(calc(100% - 142px), 410px);
+    bottom: 12px;
+  }
+}
+@media (max-width: 360px) {
+  h1 {
+    font-size: 18px;
+  }
+  header div {
+    font-size: 7px;
+  }
+  aside {
+    gap: 5px;
   }
 }

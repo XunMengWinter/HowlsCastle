@@ -9,6 +9,7 @@ export class Director {
   level = 8.12
   angle = 0.89
   free = v()
+  stick = new Vector2()
   keys = new Set<string>()
   pointers = new Map<number, Vector2>()
   turn = 0
@@ -90,6 +91,7 @@ export class Director {
     canvas.oncontextmenu = (e) => e.preventDefault()
     window.addEventListener('blur', () => {
       this.keys.clear()
+      this.stick.set(0, 0)
       this.pointers.clear()
       this.release()
     })
@@ -99,9 +101,12 @@ export class Director {
     this.turn = 0
   }
   switchTo(i: number) {
+    if (i === 3 || this.mode === 3) {
+      this.keys.clear()
+      this.stick.set(0, 0)
+    }
     this.mode = i
     this.release()
-    this.keys.clear()
     this.from.copy(this.cam.position)
     this.oldTarget.copy(this.target)
     this.blend = 1
@@ -111,10 +116,10 @@ export class Director {
       this.az = Math.atan2(-d.x, -d.z)
       this.tilt = -Math.asin(d.y)
     } else {
-      this.az = [0.89, 0.38, -0.9][i]
-      this.tilt = [-0.085, 0.01, 0.11][i]
-      this.range = [36, 17, 42][i]
-      this.level = [8.12, 1.94, 8.12][i]
+      this.az = [0.89, 0.38, -0.9, 0, -Math.PI / 2][i]
+      this.tilt = [-0.085, 0.01, 0.11, 0, 0.22][i]
+      this.range = [36, 17, 42, 0, 39][i]
+      this.level = [8.12, 1.94, 8.12, 0, 8.8][i]
     }
   }
   down(...keys: string[]) {
@@ -128,7 +133,7 @@ export class Director {
       aim = v()
     if (this.mode === 3) {
       const f = v(-sin(this.az) * cos(this.tilt), -sin(this.tilt), -cos(this.az) * cos(this.tilt))
-      const speed = dt * (keys.has('ShiftLeft') ? 25 : 10)
+      const speed = dt * (this.down('ShiftLeft', 'ShiftRight') ? 25 : 10)
       this.free
         .addScaledVector(f, fwd * speed)
         .addScaledVector(v(cos(this.az), 0, -sin(this.az)), side * speed)
@@ -138,16 +143,22 @@ export class Director {
       aim.copy(dest).addScaledVector(f, 30)
     } else {
       const film = this.mode === 2
+      if (this.mode === 4 && !this.pointers.size && (fwd || side || this.stick.lengthSq())) {
+        const diff = -Math.PI / 2 - this.az
+        this.az += Math.atan2(sin(diff), cos(diff)) * (1 - Math.exp(-dt * 2.4))
+      }
       if (film) this.az += dt * 0.094
       const a = this.az + w.heading
       const tilt = this.tilt + (film ? sin(t * 0.23) * 0.16 : 0)
-      const r = (this.range + (film ? sin(t * 0.2) * 5 : 0)) * Math.max(1, 0.75 / cam.aspect)
+      const framing = this.mode === 4 ? Math.max(1, 0.98 / cam.aspect, Math.min(1.18, cam.aspect / 1.8)) :
+        Math.max(1, (0.82 + 0.12 * w.flight.spread) / cam.aspect)
+      const r = (this.range + (film ? sin(t * 0.2) * 5 : 0)) * framing
       aim.copy(w.position)
       aim.y += this.level
       dest.copy(aim).add(v(sin(a) * cos(tilt) * r, sin(tilt) * r, cos(a) * cos(tilt) * r))
     }
     if (this.blend > 0) {
-      this.blend = Math.max(0, this.blend - dt * 1.25)
+      this.blend = Math.max(0, this.blend - dt * (this.mode === 4 ? 0.8 : 1.25))
       const b = this.blend * this.blend * (3 - 2 * this.blend)
       if (this.mode !== 3) {
         const delta = dest.clone().sub(aim),

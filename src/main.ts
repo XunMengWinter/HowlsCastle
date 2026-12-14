@@ -1,5 +1,7 @@
+import { regionsScene } from './regions'
 import * as T from 'three'
 import { castle } from './castle'
+import { Journey } from './journey'
 import { Walker } from './walk'
 import { rig } from './metal'
 import { sky } from './sky'
@@ -36,11 +38,13 @@ async function main() {
   cloud.needsUpdate = true
   const { hull } = body
   scene.add(hull)
-  const farms = hamlets(scene)
+  const journey = new Journey()
+  const farms = hamlets(scene, journey)
+  const regions = regionsScene(scene)
   const fx = effects(scene, hull, env),
     sound = new Soundscape(),
     director = new Director(cam, walker, renderer.domElement, hull)
-  const hud = interfaceUI(director, env, sound)
+  const hud = interfaceUI(director, env, sound, journey)
   const animate = rig(body.legs, hull, walker),
     light = sky(scene, cloud, env),
     land = meadow(scene)
@@ -50,6 +54,7 @@ async function main() {
     const delta = (ms - prev) / 1000,
       dt = Math.min(delta, 0.067)
     prev = ms
+    if (hud.paused) return
     t += dt
     // Reduce fill cost on slower displays, with hysteresis to avoid oscillation.
     if (t > 3 && delta < 0.25) {
@@ -69,18 +74,27 @@ async function main() {
     const steer = driving
       ? director.turn || +director.down('KeyA', 'ArrowLeft') - +director.down('KeyD', 'ArrowRight')
       : 0
-    walker.step(dt, steer, driving && director.down('KeyW', 'ArrowUp'), (p) => {
+    const forward = +director.down('KeyW', 'ArrowUp') - +director.down('KeyS', 'ArrowDown')
+    walker.throttle = driving ? director.stick.y || forward : 0
+    walker.vertical = driving ? +director.down('KeyE') - +director.down('KeyQ') : 0
+    if (driving && (forward || director.stick.y)) walker.moving = false
+    const boost = driving && director.down('ShiftLeft', 'ShiftRight')
+    let impact = false
+    walker.step(dt, driving ? director.stick.x || steer : 0, boost, (p) => {
       fx.land(p)
-      sound.land()
+      impact = true
     })
+    if (impact) sound.land()
+    body.wings(walker.flight)
     animate(t)
     const p = walker.position
     director.update(dt, t)
-    hud(dt)
-    fx.update(dt, t, cam)
-    farms(cam.position, t, env.night + env.sunset * 0.52)
-    sound.update(t, env.rain)
-    land(cam.position, t, p, walker.feet)
+    hud.update(dt)
+    fx.update(dt, t, cam, walker.flight)
+    farms(cam.position, t, env.night + env.sunset * 0.52, p, dt)
+    regions(journey.active, t, env.night, p)
+    sound.update(t, env.rain, walker.flight)
+    land(cam.position, t, p, walker.feet, walker.flight, journey.active)
     light(t < 0.09 ? 5 : dt, t, cam, p)
     body.update(cam, env, ratio, dt)
     renderer.render(scene, cam)

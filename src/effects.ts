@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { v, cos, sin, random, tau, ground } from './math'
 import { mount } from './chassis'
+import type { Flight } from './flight'
 import type { Atmos } from './sky'
 function paint(draw: (c: CanvasRenderingContext2D) => void) {
   const el = document.createElement('canvas')
@@ -194,9 +195,16 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
     scene.add(m)
     return { m, x: rand() * 19, y: rand() * 5, z: rand() * 12 }
   })
+  // Sparse, world-anchored banks pass between the hills and the flying castle.
+  const banks = Array.from({ length: 32 }, () => {
+    const m = sprite(puff, scene)
+    const span = 28 + 46 * rand()
+    m.scale.set(span, span * (0.18 + rand() * 0.18), 1)
+    return { m, x: rand() * 240, y: 26 + rand() * 26, z: rand() * 240 }
+  })
   return {
     land,
-    update(dt: number, t: number, cam: T.Camera) {
+    update(dt: number, t: number, cam: T.Camera, flight: Flight) {
       const { night, sunset } = env
       const dark = night + sunset * 0.67
       windows.visible = dark > 0.12
@@ -218,15 +226,18 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
       }
       fp.needsUpdate = true
       banner.computeVertexNormals()
+      const plume = flight.spread * flight.power
+      const trail = v(-flight.velocity, 0, 0).applyQuaternion(hull.quaternion)
       for (const s of steam) {
         const { m, idx, a } = s
-        s.age = (s.age + dt * (idx % 2 ? 0.23 : 0.19)) % 1
+        s.age = (s.age + dt * (idx % 2 ? 0.23 : 0.19) * (1 + plume)) % 1
         const q = s.age
         m.position.copy(jets[idx]).applyMatrix4(hull.matrixWorld)
+        m.position.addScaledVector(trail, q * 1.45)
         m.position.x -= q * (10 + cos(a)) * (idx % 2 ? 0.77 : 1)
         m.position.y += q * (6 + sin(a)) + Math.sin(q * 3) * 1.2
         m.position.z += q * (cos(a + t * 0.4) * 1.45 + 0.3)
-        m.scale.setScalar(0.92 + q * 6.2)
+        m.scale.setScalar(0.92 + q * (6.2 + 3 * plume))
         m.material.rotation = a + t * 0.21
         m.material.color.setHex(idx % 2 ? 0xfff9e9 : 0xb8afad).multiplyScalar(1 - 0.76 * night)
         m.material.opacity = (1 - q) ** 1.47 * 0.74
@@ -243,6 +254,18 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
       }
       const pos = motes.attributes.position
       const p = cam.position
+      const haze = T.MathUtils.smoothstep(flight.height, 12, 32)
+      for (const { m, x, y, z } of banks) {
+        m.visible = haze > 0
+        if (!m.visible) continue
+        const dx = T.MathUtils.euclideanModulo(x - t * 1.5 - p.x, 240) - 120
+        const dz = T.MathUtils.euclideanModulo(z - p.z, 240) - 120
+        m.position.set(p.x + dx, y, p.z + dz)
+        const distance = m.position.distanceTo(p)
+        m.material.opacity = 0.52 * haze * T.MathUtils.smoothstep(distance, 4, 42) *
+          (1 - T.MathUtils.smoothstep(distance, 86, 120))
+        m.material.color.setHex(0xfff8ef).multiplyScalar(1 - 0.76 * night - 0.15 * sunset)
+      }
       seeds.forEach(([x, y, z], i) => {
         const loop = (s: number) => s - 44 * Math.floor(s / 44 + 0.5)
         pos.setXYZ(
