@@ -34,7 +34,7 @@ async function main() {
   window.addEventListener('resize', resize)
   resize()
   const walker = new Walker(),
-    env = { time: 1, weather: 0, rain: 0, mist: 0, sunset: 0, dawn: 0, night: 0 }
+    env = { time: 1, weather: 0, rain: 0, mist: 0, snow: 0, sunset: 0, dawn: 0, night: 0 }
   const loading = document.getElementById('loading')!
   const clouds = document.querySelector<HTMLImageElement>('#loading img')!
   const [body] = await Promise.all([castle(renderer), clouds.decode()])
@@ -51,7 +51,7 @@ async function main() {
   const hud = interfaceUI(director, env, sound, journey)
   const animate = rig(body.legs, hull, walker),
     light = sky(scene, cloud, env),
-    land = meadow(scene)
+    land = meadow(scene, env)
   let t = 0,
     prev = 0
   function frame(ms: number) {

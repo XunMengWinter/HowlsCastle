@@ -12,6 +12,53 @@ function paint(draw: (c: CanvasRenderingContext2D) => void) {
   tex.colorSpace = T.SRGBColorSpace
   return tex
 }
+function snowfall(scene: T.Scene) {
+  const rand = random(417)
+  const geo = new T.BufferGeometry()
+  const seeds = Float32Array.from({ length: 16000 * 3 }, () => rand())
+  geo.setAttribute('position', new T.BufferAttribute(seeds, 3))
+  const uniforms = { clock: { value: 0 }, strength: { value: 0 }, height: { value: 0 } }
+  const flakes = new T.Points(geo, new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      uniform float clock, strength, height;
+      varying float alpha;
+      void main() {
+        // Keep two scales of snow stationary in world space as the camera moves.
+        float radius = gl_VertexID < 2400 ? 10. : 32.;
+        float size = fract(position.x * 47.3 + position.y * 21.7);
+        float phase = position.z * 31. + clock * (.8 + size);
+        vec3 drift = vec3(-.56 * clock + .32 * sin(phase),
+                          -clock * (.77 + .94 * size),
+                          .14 * clock + .31 * cos(phase * .77));
+        vec3 delta = mod(position * (2. * radius) + drift - cameraPosition, 2. * radius) - radius;
+        float dist = length(delta);
+        alpha = strength * smoothstep(.65, 2.8, dist) * (1. - smoothstep(.67, 1., dist / radius));
+        alpha *= .56 + .41 * size;
+        vec3 eye = mat3(viewMatrix) * delta;
+        gl_Position = projectionMatrix * vec4(eye, 1.);
+        float diameter = (.025 + .078 * size) * (radius < 15. ? .46 : 1.);
+        gl_PointSize = clamp(.5 * height * projectionMatrix[1][1] * diameter / max(1., -eye.z), 1.6, height * .016);
+      }`,
+    fragmentShader: `
+      varying float alpha;
+      void main() {
+        float edge = 1. - smoothstep(.12, .5, length(gl_PointCoord - .5));
+        gl_FragColor = vec4(.96, .985, 1., alpha * edge);
+      }`,
+  }))
+  flakes.frustumCulled = false
+  flakes.renderOrder = 1
+  flakes.onBeforeRender = (renderer) => { uniforms.height.value = renderer.domElement.height }
+  scene.add(flakes)
+  return (t: number, amount: number) => {
+    flakes.visible = amount > 0.005
+    uniforms.clock.value = t
+    uniforms.strength.value = amount
+  }
+}
 export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
   const rand = random(200)
   const glow = paint((c) => {
@@ -180,6 +227,7 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
   )
   rain.frustumCulled = false
   scene.add(rain)
+  const snow = snowfall(scene)
   const birds = Array.from({ length: 16 }, () => {
     const geom = new T.BufferGeometry()
     geom.setAttribute(
@@ -250,7 +298,7 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
         d.m.position.copy(d.start).add(v(r * cos(d.angle), d.age * 0.68, r * sin(d.angle)))
         d.m.scale.setScalar(r * 1.25)
         d.m.material.color.setHex(0xf0db9f).multiplyScalar(1 - night * 0.72)
-        d.m.material.opacity = 0.44 * (1 - d.age)
+        d.m.material.opacity = 0.44 * (1 - d.age) * (1 - env.snow)
       }
       const pos = motes.attributes.position
       const p = cam.position
@@ -277,7 +325,8 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
       })
       pos.needsUpdate = true
       fire.material.size = 0.17 + dark * 0.45
-      fire.material.opacity = 0.72 + dark * 0.27
+      fire.material.opacity = (0.72 + dark * 0.27) * (1 - env.snow)
+      snow(t, env.snow)
       rain.visible = env.rain > 0.005
       if (rain.visible) {
         rain.material.opacity = 0.31 * env.rain

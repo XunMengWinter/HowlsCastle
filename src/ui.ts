@@ -12,6 +12,7 @@ const paths: Record<string, string> = {
   cloud: '<path d="M7 19a5 5 0 1 1 0-10 6 6 0 0 1 11.7 1A4.5 4.5 0 0 1 18 19Z"/>',
   rain: '<path d="M5 15A4.5 4.5 0 0 1 7 6.5a6 6 0 0 1 11.7 1A4 4 0 0 1 20 15M9 14l-1 4m5-1-1 4m5-7-1 4"/>',
   fog: '<path d="M4 6h13M2 10h20M5 14h15M2 18h14"/>',
+  snow: '<path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3M9 20l3-3 3 3M3.6 10.6l4.07-1.1-1.1-4.07M17.43 18.57l-1.1-4.07 4.07-1.1M3.6 13.4l4.07 1.1-1.1 4.07M17.43 5.43l-1.1 4.07 4.07 1.1"/>',
   camera:
     '<path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
   gear: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/>',
@@ -62,6 +63,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
       ['cloud', '晴朗'],
       ['rain', '细雨'],
       ['fog', '薄雾'],
+      ['snow', '下雪'],
     ],
     [
       ['camera', '环绕视角'],

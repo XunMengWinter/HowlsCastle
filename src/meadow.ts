@@ -1,5 +1,6 @@
 import { field, roadDistance, shore, woodland } from './world'
 import type { Flight } from './flight'
+import type { Atmos } from './sky'
 import * as T from 'three'
 import { v, ground, noise, cos, sin, tau, random, hash } from './math'
 const green = new T.Color(0x469638),
@@ -14,6 +15,7 @@ function tint(x: number, z: number, c: T.Color) {
     .lerp(sunlit, Math.max(0, u * 2 - 0.88))
 }
 const exploring = { value: 0 }
+const snow = { value: 0 }
 const wash = { value: 0 }
 const time = { value: 0 }
 const anchor = { value: v() }
@@ -21,6 +23,7 @@ const feet = { value: [v(), v(), v(), v()] }
 function cloudShadow(s: T.WebGLProgramParametersWithUniforms) {
   s.uniforms.feet = feet
   s.uniforms.exploring = exploring
+  s.uniforms.snow = snow
   s.uniforms.anchor = anchor
   s.uniforms.time = time
   s.vertexShader =
@@ -29,7 +32,7 @@ function cloudShadow(s: T.WebGLProgramParametersWithUniforms) {
   s.fragmentShader =
     `
  varying vec3 posWS;
- uniform vec3 anchor,feet[4]; uniform float time, exploring;
+ uniform vec3 anchor,feet[4]; uniform float time, exploring, snow;
  float hash21(vec2 p){
    vec3 p3=fract(vec3(p.xyx)*.1031);
    p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);
@@ -56,6 +59,11 @@ function cloudShadow(s: T.WebGLProgramParametersWithUniforms) {
    shade*=.66+.34*smoothstep(0.,2.6,length(p-vec2(58.,-8.)));
  }
  float flecks=grain(p*vec2(4.,8.))-.5;
+ if(snow>.005){
+   float cover=smoothstep(.03,.65,grain(p*.27)+.3*flecks);
+   vec3 frost=vec3(.68,.79,.91)*(.47+.73*diffuseColor.g);
+   diffuseColor.rgb=mix(diffuseColor.rgb,frost,snow*(.54+.4*cover));
+ }
  diffuseColor.rgb*=shade*mix(vec3(.56,.71,.84),vec3(1.11,1.04,.99),sunlit)*(.91+.27*grain(p*vec2(.9,2.2))+.34*flecks);
  `,
     )
@@ -270,7 +278,7 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
   group.add(trees)
   return { group, trees }
 }
-export function meadow(scene: T.Scene) {
+export function meadow(scene: T.Scene, env: Atmos) {
   const field = plants(),
     mat = new T.MeshLambertMaterial({ vertexColors: true }),
     forest = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
@@ -308,6 +316,7 @@ export function meadow(scene: T.Scene) {
   let old = ''
   return (cam: T.Vector3, t: number, castle: T.Vector3, steps: { position: T.Vector3 }[], flight: Flight, active: boolean) => {
     exploring.value = +active
+    snow.value = env.snow
     time.value = t
     anchor.value = castle
     wash.value = flight.spread * (1 - T.MathUtils.smoothstep(flight.height, 1, 9)) *

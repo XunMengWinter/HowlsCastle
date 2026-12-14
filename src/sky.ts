@@ -6,6 +6,7 @@ export type Atmos = {
   night: number
   rain: number
   mist: number
+  snow: number
   sunset: number
   dawn: number
 }
@@ -50,6 +51,8 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     dusk: { value: 0 },
     storm: { value: 0 },
     haze: { value: 0 },
+    snow: { value: 0 },
+    horizon: { value: new T.Color() },
   }
   const dome = new T.Mesh(
     new T.SphereGeometry(750, 64, 36),
@@ -60,6 +63,8 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
       vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `
   uniform sampler2D cloud;uniform float clock,night,dawn,dusk,storm,haze;
+  uniform float snow;
+  uniform vec3 horizon;
   varying vec3 ray;
   float rand(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
   void main(){
@@ -88,6 +93,7 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     col+=vec3(.85,.94,1.)*night*(.26*exp(-m*10.)+1.-smoothstep(.021,.022,m));
     col=mix(col,vec3(.37,.49,.59)*(.6+.5*day.g)*(1.-.68*night),storm*.9);
     col=mix(col,vec3(.88,.92,.94)*(1.-.69*night),haze*.78);
+    col=mix(col,horizon,snow*(1.-smoothstep(.01,.23,d.y)));
     gl_FragColor=vec4(col,1.);
   }`,
     }),
@@ -140,6 +146,7 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     [0x9ab6ff, 0x7395ef, 0x846583, 0x36568b, 0.72, 0.72, 0.007],
   ]
   const c = (i: number) => new T.Color(palettes[env.time][i])
+  const snowDay = new T.Color(0xd2e2f0), snowNight = new T.Color(0x304364)
   return (dt: number, t: number, cam: T.Camera, p: T.Vector3) => {
     const k = 1 - Math.exp(-dt * 2)
     env.night = damp(env.night, +(env.time === 3), 2, dt)
@@ -147,14 +154,16 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     env.dawn = damp(env.dawn, +(env.time === 0), 2, dt)
     env.rain = damp(env.rain, +(env.weather === 1), 2, dt)
     env.mist = damp(env.mist, +(env.weather === 2), 2, dt)
-    const { night, sunset, dawn, rain, mist } = env
-    scene.environmentIntensity = (0.58 - 0.46 * night - 0.32 * sunset - 0.16 * dawn) * (1 - 0.32 * rain - 0.18 * mist)
+    env.snow = damp(env.snow, +(env.weather === 3), 2, dt)
+    const { night, sunset, dawn, rain, mist, snow } = env
+    scene.environmentIntensity = (0.58 - 0.46 * night - 0.32 * sunset - 0.16 * dawn) *
+      (1 - 0.32 * rain - 0.18 * mist - 0.12 * snow)
     u.clock.value = t
     u.dawn.value = dawn
     u.night.value = night
     u.dusk.value = sunset
-    u.storm.value = rain
-    u.haze.value = mist
+    u.storm.value = rain + snow * 0.59
+    u.haze.value = mist + snow * 0.38
     dome.position.copy(cam.position)
     peaks.position.set(cam.position.x, 0, cam.position.z)
     const pal = palettes[env.time]
@@ -163,16 +172,20 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     sun.color.lerp(c(0), k)
     hemi.color.lerp(c(1), k)
     hemi.groundColor.lerp(c(2), k)
-    sun.intensity = lerp(sun.intensity, pal[4] * (1 - 0.8 * rain - 0.51 * mist), k)
+    sun.intensity = lerp(sun.intensity, pal[4] * (1 - 0.8 * rain - 0.51 * mist - 0.6 * snow), k)
     hemi.intensity = lerp(hemi.intensity, pal[5], k)
-    fog.color.lerp(c(3).lerp(new T.Color(0x8096a9).multiplyScalar(1 - 0.75 * night), rain), k)
-    fog.density = lerp(fog.density, pal[6] + mist * 0.01 + rain * 0.0065, k)
+    const horizon = c(3).lerp(new T.Color(0x8096a9).multiplyScalar(1 - 0.75 * night), rain)
+    horizon.lerp(snowDay, snow * 0.84).lerp(snowNight, snow * night)
+    fog.color.lerp(horizon, k)
+    u.snow.value = snow
+    u.horizon.value.copy(fog.color).convertLinearToSRGB()
+    fog.density = lerp(fog.density, pal[6] + mist * 0.01 + rain * 0.0065 + snow * 0.008, k)
     peaks.children.forEach((obj, i) => {
       const mat = (obj as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>).material
       mat.color.setScalar(0.65 - 0.22 * night)
-      mat.emissive.copy(fog.color).multiplyScalar(i ? 0.31 : 0.405)
+      mat.emissive.copy(fog.color).multiplyScalar((i ? 0.31 : 0.405) + snow * 0.4)
       mat.transparent = true
-      mat.opacity = (i ? 0.81 : 0.82) * (1 - 0.96 * mist - 0.8 * rain - 0.32 * dawn)
+      mat.opacity = (i ? 0.81 : 0.82) * Math.max(0, 1 - 0.96 * mist - 0.8 * rain - 0.32 * dawn - 0.66 * snow)
     })
   }
 }

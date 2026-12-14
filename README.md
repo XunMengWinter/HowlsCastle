@@ -74,7 +74,7 @@ npm run build
 | 探索入口、开关世界地图 | M，Esc 关闭地图 |
 | 开启木箱 | B 或「开启」 |
 | 声音、全屏、隐藏界面 | V、F、H |
-| 时间、天气 | 底部菜单。清晨、午后、黄昏、星夜可与晴朗、细雨、薄雾自由组合 |
+| 时间、天气 | 底部菜单。清晨、午后、黄昏、星夜可与晴朗、细雨、薄雾、下雪自由组合 |
 
 ## 画面预览
 
@@ -122,7 +122,7 @@ npm run build
 - `src/walk.ts` 计算四足相位、根据行进方向预测落点，并让支撑脚锁定在世界坐标。地形和脚底共用同一高度函数。
 - `src/metal.ts` 控制机身姿态和齿轮。`src/chassis.ts` 记录四条腿各自的关节与脚底位置。`src/legs.ts` 为原始腿部网格绑定骨骼，求解向外弯曲的膝关节，按地形法线调整足爪方向。
 - `src/meadow.ts`、`src/hamlet.ts` 和 `src/sky.ts` 管理分块草地、风车村、远山、云层、日月和雾效。云层纹理由内置 imagegen 生成，JPG 位于 `public/clouds.jpg`，完整生成提示词见 [sky-prompt.txt](scripts/sky-prompt.txt)。
-- `src/effects.ts` 驱动旗帜、蒸汽、鸟群、扬尘、窗灯、雨丝和光点。`src/sound.ts` 通过 Web Audio 实时合成原创旋律、风声与机械落脚声，默认静音。
+- `src/effects.ts` 驱动旗帜、蒸汽、鸟群、扬尘、窗灯、雨丝、飘雪和光点。`src/sound.ts` 通过 Web Audio 实时合成原创旋律、风声与机械落脚声，默认静音。
 - `src/camera.ts`、`src/ui.ts` 分别处理镜头和交互。`src/main.ts` 负责加载和逐帧更新。
 
 ## 已知边界
