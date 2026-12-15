@@ -1,3 +1,4 @@
+import { relocate, room } from './collision.ts'
 import type { Walker } from './walk.ts'
 import { area, boxes, cell, distance, grid, inside, regionAt, regionIds, safeGround, sites, siteIds, tile,
   type Point, type Region, type Site } from './world.ts'
@@ -57,6 +58,7 @@ function restore(raw: string): RecordData {
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 export class Journey {
   data = blank()
+  adjusted = false
   active = false
   exists = false
   damaged = false
@@ -92,6 +94,10 @@ export class Journey {
       this.data = blank()
       this.damaged = this.exists = false
     }
+    const safe = this.data.safe
+    const next = relocate(safe)
+    this.adjusted = next !== safe
+    if (this.adjusted) this.data.safe = { ...next, heading: safe.heading }
     this.active = true
     this.dwell = this.elapsed = 0
     this.previous = undefined
@@ -162,7 +168,7 @@ export class Journey {
     if (!this.active) return []
     const { position: p, heading, flight } = w
     const events: string[] = []
-    if (flight.stage === 'ground' && safeGround(p)) this.data.safe = { x: p.x, z: p.z, heading }
+    if (flight.stage === 'ground' && safeGround(p) && room(p)) this.data.safe = { x: p.x, z: p.z, heading }
     const radius = flight.height > 0 ? 65 : 35
     const prev = this.previous ?? p
     const steps = Math.max(1, Math.ceil(distance(p, prev) / cell))

@@ -1,5 +1,6 @@
 import { regionsScene } from './regions'
 import * as T from 'three'
+import { loadBuildings } from './buildings'
 import { castle } from './castle'
 import { Journey } from './journey'
 import { Walker } from './walk'
@@ -37,20 +38,23 @@ async function main() {
     env = { time: 1, weather: 0, rain: 0, mist: 0, snow: 0, sunset: 0, dawn: 0, night: 0 }
   const loading = document.getElementById('loading')!
   const clouds = document.querySelector<HTMLImageElement>('#loading img')!
-  const [body] = await Promise.all([castle(renderer), clouds.decode()])
+  const [body, buildings, alpine] = await Promise.all([
+    castle(renderer), loadBuildings(renderer), new T.TextureLoader().loadAsync('/alpine.jpg'), clouds.decode(),
+  ])
+  cam.layers.enable(1)
   const cloud = new T.Texture(clouds)
   cloud.needsUpdate = true
   const { hull } = body
   scene.add(hull)
   const journey = new Journey()
-  const farms = hamlets(scene, journey)
-  const regions = regionsScene(scene)
+  const farms = hamlets(scene, journey, buildings)
+  const regions = regionsScene(scene, buildings, env)
   const fx = effects(scene, hull, env),
     sound = new Soundscape(),
     director = new Director(cam, walker, renderer.domElement, hull)
   const hud = interfaceUI(director, env, sound, journey)
   const animate = rig(body.legs, hull, walker),
-    light = sky(scene, cloud, env),
+    light = sky(scene, cloud, alpine, env, journey),
     land = meadow(scene, env)
   let t = 0,
     prev = 0
@@ -100,7 +104,7 @@ async function main() {
     hud.update(dt)
     fx.update(dt, t, cam, walker.flight)
     farms(cam.position, t, env.night + env.sunset * 0.52, p, dt)
-    regions(journey.active, t, env.night, p)
+    regions(journey.active, t, env.night, env.rain, p, cam)
     sound.update(t, env.rain, walker.flight)
     land(cam.position, t, p, walker.feet, walker.flight, journey.active)
     light(t < 0.09 ? 5 : dt, t, cam, p)

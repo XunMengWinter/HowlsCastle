@@ -1,6 +1,7 @@
 import { shore, clearance } from './world.ts'
 import { v, ground, damp, sin, cos, PI, tau } from './math.ts'
 import { Flight } from './flight.ts'
+import { constrain, flyingRadius, walkingRadius, room } from './collision.ts'
 import { joints } from './chassis.ts'
 
 // The short Tripo legs take smaller, more frequent steps at the same ground speed.
@@ -9,10 +10,33 @@ const yawPerStride = 0.87 * stride / 5.9
 export class Walker {
   flight = new Flight()
   exploring = false
+  warning = ''
+  private contact = false
+  // Keep drive demand separate from the projected stride. Feeding the shorter
+  // tangent back into the motor every frame would stop sliding at high FPS.
+  private motor = 0
+  private pauseCruise(blocked: boolean) {
+    if (blocked && this.moving && !this.throttle) {
+      this.moving = false
+      if (!this.contact) this.warning = '前方有建筑，转向后可继续'
+      this.contact = true
+    }
+  }
   toggleFlight() {
-    // Braking uses exp(-4t), so residual travel is bounded by |v| / 4.
-    if (this.exploring && this.flight.stage === 'fly' &&
-        shore(this.position.x, this.position.z) < clearance + Math.abs(this.flight.velocity) / 4) return false
+    const launch = this.flight.stage === 'ground'
+    if (this.exploring && (launch || this.flight.stage === 'fly')) {
+      // During prepare and brake the integral of speed is bounded by v / 4,
+      // including when the castle is still turning or reversing.
+      const travel = launch ? Math.abs(this.speed) * 5.9 / 2.15 / 4 : Math.abs(this.flight.velocity) / 4
+      if (!launch && shore(this.position.x, this.position.z) < clearance + travel) {
+        this.warning = '请到岸边降落'
+        return false
+      }
+      if (!room(this.position, flyingRadius + travel)) {
+        this.warning = launch ? '请到开阔处起飞' : '这里太窄，请移到空地'
+        return false
+      }
+    }
     this.flight.toggle()
     return true
   }
@@ -57,6 +81,7 @@ export class Walker {
     }
   }
   step(dt: number, steer: number, boost: boolean, onLand: (p: ReturnType<typeof v>) => void) {
+    if (dt <= 0) return
     const f = this.flight
     let drive = this.throttle || +this.moving
     const { x, z } = this.position
@@ -66,16 +91,31 @@ export class Walker {
       const ahead = shore(x + sign * cos(this.heading), z - sign * sin(this.heading))
       if (ahead < clearance + margin) drive *= Math.min(1, Math.max(0, (margin - 0.2) / 3))
     }
+    if (this.contact && room(this.position, (f.airborne ? flyingRadius : walkingRadius) + 0.5)) this.contact = false
     const priorHeight = f.height
     f.step(dt, drive, this.turn, this.vertical, boost, this.feet.every((foot) => !foot.swing))
     if (f.airborne) {
-      this.speed = this.lift = 0
+      this.motor = this.speed = this.lift = 0
       // Finish the gait cycle aloft so the first post-landing step starts immediately.
       this.phase = Math.min(Math.floor(this.phase) + 0.9999, this.phase + dt * 0.5)
       this.turn = damp(this.turn, f.stage === 'fly' ? steer : 0, 4, dt)
       this.heading += dt * this.turn * 0.88
-      this.position.x += cos(this.heading) * f.velocity * dt
-      this.position.z -= sin(this.heading) * f.velocity * dt
+      const dx = cos(this.heading) * f.velocity * dt, dz = -sin(this.heading) * f.velocity * dt
+      if (this.exploring && (f.stage === 'fly' || f.stage === 'takeoff')) {
+        const move = constrain(this.position, dx, dz, dt, priorHeight)
+        this.pauseCruise(move.blocked)
+        this.position.x = move.x
+        this.position.z = move.z
+        f.velocity = Math.sign(f.velocity) * Math.hypot(move.dx, move.dz) / dt
+        const minHeight = move.roof - ground(move.x, move.z)
+        if (f.height < minHeight) {
+          f.height = minHeight
+          f.climb = Math.max(0, f.climb)
+        }
+      } else {
+        this.position.x += dx
+        this.position.z += dz
+      }
       this.position.y = ground(this.position.x, this.position.z) + f.height
       // Replace the last walking stance only once the legs are completely folded.
       if (f.tuck === 1) this.plantFeet()
@@ -87,15 +127,26 @@ export class Walker {
     const u = dt * 5.9 / (stride * (boost ? 2.15 : 3.15))
     // Shorten the stride in tight turns so the outside leg stays within reach.
     const strideScale = 1 - 0.16 * this.turn ** 2
-    this.speed = damp(this.speed, f.stage === 'ground' ? drive * strideScale : 0, 4, dt)
+    if (f.stage !== 'ground' || this.motor * drive <= 0) this.motor = this.speed
+    this.motor = damp(this.motor, f.stage === 'ground' ? drive * strideScale : 0, 4, dt)
+    this.speed = this.motor
     this.turn = damp(this.turn, f.stage === 'ground' ? steer : 0, 5, dt)
     this.heading += u * this.turn * yawPerStride
     const dist = u * stride * this.speed
-    const nx = x + cos(this.heading) * dist, nz = z - sin(this.heading) * dist
+    let dx = cos(this.heading) * dist, dz = -sin(this.heading) * dist
+    if (this.exploring) {
+      const move = constrain(this.position, dx, dz, dt)
+      this.pauseCruise(move.blocked)
+      dx = move.dx
+      dz = move.dz
+      this.speed = Math.sign(this.speed) * Math.hypot(dx, dz) / (u * stride)
+    }
+    const nx = x + dx, nz = z + dz
     if (!this.exploring || shore(nx, nz) >= clearance || shore(nx, nz) > shore(x, z)) {
       this.position.x = nx
       this.position.z = nz
     } else this.speed = 0
+    const drift = Math.atan2(-dz * Math.sign(this.speed), dx * Math.sign(this.speed))
     this.position.y = ground(this.position.x, this.position.z)
     this.phase += u
     this.lift *= Math.exp(-dt * 7)
@@ -117,9 +168,9 @@ export class Walker {
           z = foot.home.z,
           travel = stride * lead * this.speed
         foot.goal.set(
-          this.position.x + x * cos(a) + z * sin(a) + travel * cos(a - turn / 2),
+          this.position.x + x * cos(a) + z * sin(a) + travel * cos(drift + turn / 2),
           0,
-          this.position.z + z * cos(a) - x * sin(a) - travel * sin(a - turn / 2),
+          this.position.z + z * cos(a) - x * sin(a) - travel * sin(drift + turn / 2),
         )
         foot.goal.y = ground(foot.goal.x, foot.goal.z)
       }

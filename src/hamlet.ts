@@ -1,17 +1,22 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Journey } from './journey'
-import { sites, boxes, distance, regionIds, inside, type Point } from './world'
-import { ground, hash, tau } from './math'
+import type { Buildings } from './buildings'
+import { axle, farmAt, millHeight, rotorSize, stoneHeight, timberHeight, village, type Farm } from './village'
+import { boxes, distance, regionIds, inside, type Point } from './world'
+import { ground } from './math'
 
-const village = sites.village
-
-const timber = 0x603826,
-  clay = 0xb04024,
-  cream = 0xffebb9,
-  slate = 0x353345
+const timber = 0x603826, clay = 0xb04024
 const paint = new T.MeshLambertMaterial({ vertexColors: true })
 const glass = new T.MeshLambertMaterial({ color: 0x312c2c })
+glass.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', `
+    #include <fog_vertex>
+    #ifdef USE_FOG
+      vFogDepth*=.62;
+    #endif
+  `)
+}
 function geometry(
   draw: (
     add: (g: T.BufferGeometry, color: number, x: number, y: number, z: number, a?: number) => void,
@@ -29,68 +34,6 @@ function geometry(
   return mergeGeometries(parts)
 }
 const box = (w: number, h: number, d: number) => new T.BoxGeometry(w, h, d)
-const mill = geometry((add) => {
-  add(new T.CylinderGeometry(1.46, 2.46, 9, 16), cream, 0, 3.3, 0)
-  add(new T.ConeGeometry(2, 3, 16), clay, 0, 9.05, 0)
-  add(new T.CylinderGeometry(1.98, 1.98, 0.36, 16), timber, 0, 7.6, 0)
-  add(new T.CylinderGeometry(1.95, 2, 0.22, 16), timber, 0, 4.3, 0)
-  add(box(0.94, 2.65, 0.53), timber, 0, 0.98, 2.13)
-  add(box(1.38, 0.17, 0.68), timber, 0, 2.35, 2.13)
-  add(box(0.63, 0.94, 0.25), slate, 0, 5.52, 1.69)
-  for (let j = 0; j < 9; j++) {
-    add(new T.CylinderGeometry(1.98 - j * 0.22, 2.04 - j * 0.22, 0.07, 16), timber, 0, 7.61 + j * 0.33, 0)
-  }
-  for (let j = 0; j < 14; j++) {
-    const a = (tau * j) / 14
-    add(box(0.107, 0.85, 0.1), timber, 1.89 * Math.cos(a), 4.8, 1.89 * Math.sin(a))
-  }
-  add(new T.CylinderGeometry(1.95, 1.96, 0.125, 16), timber, 0, 5.19, 0)
-  for (let i = 0; i < 10; i++)
-    add(
-      box(0.15, 5.1, 0.13).rotateY((i * tau) / 10),
-      timber,
-      1.69 * Math.sin((i * tau) / 10),
-      6.04,
-      1.69 * Math.cos((i * tau) / 10),
-    )
-})
-const sails = geometry((add) => {
-  for (let i = 0; i < 4; i++) {
-    const a = (i * tau) / 4
-    function beam(w: number, h: number, x: number, y: number, c: number, z = 0) {
-      add(box(w, h, 0.11), c, x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z, a)
-    }
-    beam(0.16, 6.25, 0, 3, timber)
-    beam(1.01, 4.45, 0.56, 3.88, cream, -0.12)
-    beam(0.08, 4.53, 1.1, 3.88, timber)
-    for (let j = 0; j < 8; j++) beam(1.09, 0.055, 0.59, 1.66 + j * 0.63, timber)
-  }
-  add(new T.SphereGeometry(0.45), slate, 0, 0, 0.12)
-})
-const house = geometry((add) => {
-  add(box(5, 4, 3.4), cream, 0, 0.75, 0)
-  add(box(3.44, 3.44, 3.42), cream, 0, 2.49, 0, Math.PI / 4)
-  for (const s of [-1, 1]) {
-    add(box(4.21, 0.32, 4.35), clay, s * 1.39, 3.63, 0, (-s * Math.PI) / 4)
-    add(box(0.21, 3.6, 3.58), timber, s * 2.39, 1, 0)
-  }
-  add(box(0.81, 2.16, 0.13), timber, 0, 0.91, 1.7)
-  add(box(5.1, 0.18, 3.66), timber, 0, 2.55, 0)
-  add(box(5.14, 0.54, 3.5), timber, 0, 0.08, 0)
-  add(box(0.14, 1.98, 3.52), timber, 0, 3.7, 0)
-  for (const d of [-1, 1]) {
-    add(box(0.11, 1.18, 3.54), timber, d * 0.86, 3.1, 0)
-    add(box(0.11, 2.26, 3.53), timber, d * 0.63, 1.39, 0)
-    add(box(1.16, 0.12, 3.63), timber, d * 1.44, 1.08, 0)
-    for (let j = 0; j < 8; j++)
-      add(box(0.082, 0.078, 4.32), timber, d * (0.19 + j * 0.36), 4.96 - j * 0.36, 0)
-  }
-  add(box(0.56, 2.33, 0.56), slate, 1.34, 4.24, -0.6)
-})
-const panes = geometry((add) => {
-  for (const s of [-1, 1]) add(box(0.67, 0.85, 3.49), cream, s * 1.44, 1.57, 0)
-  add(box(0.56, 0.62, 3.49), cream, 0, 3.34, 0)
-})
 function wayside(chest: Point) {
   const group = new T.Group()
   group.position.set(chest.x, ground(chest.x, chest.z), chest.z)
@@ -109,6 +52,10 @@ function wayside(chest: Point) {
     return mesh
   }
   part(group, box(2.86, 1.55, 1.72), wood, 0, 0.8, 0)
+  for (let i = 0; i < 6; i++) {
+    part(group, box(0.025, 1.36, 0.035), band, i * 0.4 - 1, 0.82, 0.86)
+    part(lid, box(0.025, 0.028, 1.74), band, i * 0.4 - 1, 0.69, 0.86)
+  }
   part(group, box(2.62, 0.06, 1.52), band, 0, 1.59, 0)
   part(lid, box(2.9, 0.68, 1.76), wood, 0, 0.35, 0.86)
   for (const x of [-1.08, 1.08]) {
@@ -138,37 +85,51 @@ function wayside(chest: Point) {
   return { group, lid, bell, brass, sparks }
 }
 
-export function hamlets(scene: T.Scene, journey: Journey) {
+export function hamlets(scene: T.Scene, journey: Journey, buildings: Buildings) {
   const farms = new Map<string, { farm: T.Group; rotor: T.Mesh }>()
-  function spawn(x: number, z: number, landmark = false) {
-    const farm = new T.Group(),
-      rotor = new T.Mesh(sails, paint)
-    rotor.position.set(0, 7.29, 2.38)
-    const tower = new T.Mesh(mill, paint)
-    tower.castShadow = rotor.castShadow = landmark
-    farm.add(tower, rotor)
-    farm.position.set(x, ground(x, z), z)
-    farm.scale.setScalar(landmark ? 1.75 : 0.81)
-    farm.rotation.y = landmark ? -1.28 : 0.923
-    for (const [i, j, s] of [
-      [-9, -3, 0.92],
-      [8, 3, 0.77],
-      [14, -4, 0.98],
-      [4, -10, 0.67],
-    ]) {
-      const hut = new T.Mesh(house, paint)
-      hut.add(new T.Mesh(panes, glass))
-      hut.scale.setScalar(s)
-      hut.position.set(i, 0, j)
-      const loc = farm.localToWorld(hut.position.clone())
-      hut.position.y = (ground(loc.x, loc.z) - farm.position.y) / farm.scale.y
-      hut.rotation.y = hash(i, j) - 0.5
+  const windowPane = box(0.64, 0.94, 0.19)
+  function spawn({ tower: b, houses }: Farm, landmark = false) {
+    const farm = new T.Group(), mill = new T.Group()
+    const rotor = buildings.create('Sails')
+    rotor.position.set(axle.x, axle.y, axle.z)
+    rotor.scale.setScalar(rotorSize)
+    const tower = buildings.create('Mill')
+    tower.castShadow = rotor.castShadow = tower.receiveShadow = landmark
+    tower.scale.setScalar(millHeight)
+    mill.add(tower, rotor)
+    mill.scale.setScalar(b.scale)
+    mill.rotation.y = b.yaw
+    mill.position.y = -0.11 * b.scale
+    farm.add(mill)
+    farm.position.set(b.x, ground(b.x, b.z), b.z)
+    for (const [i, { x, z, scale, yaw }] of houses.entries()) {
+      const hut = buildings.create(i % 2 ? 'TimberHouse' : 'StoneHouse')
+      hut.castShadow = hut.receiveShadow = landmark
+      hut.scale.setScalar(scale * (i % 2 ? timberHeight : stoneHeight))
+      hut.position.set(x, ground(x, z) - 0.075 * scale, z).sub(farm.position)
+      hut.rotation.y = yaw
       farm.add(hut)
     }
     scene.add(farm)
     return { farm, rotor }
   }
-  const special = spawn(village.x, village.z, true)
+  const special = spawn(village, true)
+  const markers = geometry((add) => {
+    for (const [x, z] of [[12, 4], [29, -8.4], [44, -4], [53, -12.4], [75, -1.7], [99, -6.2], [109, 4.9]]) {
+      const y = ground(x, z)
+      add(box(0.21, 1.75, 0.21), timber, x, y + 0.79, z)
+      add(box(0.47, 0.12, 0.47), timber, x, y + 1.68, z)
+      add(new T.ConeGeometry(0.5, 0.41, 6), clay, x, y + 2.44, z)
+      const lantern = new T.Mesh(windowPane, glass)
+      lantern.scale.set(0.6, 0.55, 2)
+      lantern.position.set(x, y + 1.99, z)
+      special.farm.add(lantern)
+      lantern.position.sub(special.farm.position)
+    }
+  })
+  const posts = new T.Mesh(markers, paint)
+  posts.position.copy(special.farm.position).negate()
+  special.farm.add(posts)
   const treasures = regionIds.map((id) => {
     const treasure = wayside(boxes[id])
     scene.add(treasure.group)
@@ -176,7 +137,7 @@ export function hamlets(scene: T.Scene, journey: Journey) {
   })
   return (p: T.Vector3, t: number, night: number, castle: T.Vector3, dt: number) => {
     special.farm.visible = journey.active
-    special.rotor.rotation.z = 0.4 + t * 0.54
+    special.rotor.rotation.z = 0.4 + t * 0.54 + 0.14 * Math.sin(0.81 * t)
     for (const treasure of treasures) {
       const { group, id } = treasure
       group.visible = journey.active && distance(p, boxes[id]) < 225
@@ -194,6 +155,7 @@ export function hamlets(scene: T.Scene, journey: Journey) {
         s.scale.setScalar(Math.sin(k * Math.PI) * 1.65)
       })
     }
+    buildings.night.value = night
     glass.emissive.setRGB(night, night * 0.49, night * 0.075)
     const seen = new Set<string>()
     for (let x = Math.round(p.x / 225) - 1; x <= Math.round(p.x / 225) + 1; x++) {
@@ -201,7 +163,7 @@ export function hamlets(scene: T.Scene, journey: Journey) {
         const key = x + ',' + z
         seen.add(key)
         if (!farms.has(key))
-          farms.set(key, spawn(x * 225 - 65 + hash(x, z) * 68, z * 225 - 8 - hash(z, x) * 66))
+          farms.set(key, spawn(farmAt(x, z)))
         const { farm, rotor } = farms.get(key)!
         rotor.rotation.z = 0.6 + t * 0.39
         farm.visible = farm.position.distanceTo(p) < 245 && (!journey.active || !inside(farm.position))

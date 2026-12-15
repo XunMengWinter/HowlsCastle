@@ -1,4 +1,9 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { lake } from './lake'
+import type { Atmos } from './sky'
+import type { Buildings } from './buildings'
+import { bridgeSize, lampX, lampZ } from './village'
 import { ground, random, sin, cos, tau, v } from './math'
 import { boxes, distance, field, roadDistance, shore, sites, waterY, woodland } from './world'
 
@@ -90,59 +95,105 @@ function workshop(parent: T.Group, clock: { value: number }, anchor: { value: T.
 type Add = ReturnType<typeof workshop>['add']
 const wood = 0x613928, cream = 0xffe7be, dark = 0x373039
 
-function water(group: T.Group) {
-  const geo = new T.PlaneGeometry(136, 180, 136, 180).rotateX(-Math.PI / 2).translate(178, waterY + 0.27, 30)
-  const p = geo.attributes.position
-  const bank = new Float32Array(p.count)
-  for (let i = 0; i < p.count; i++) bank[i] = shore(p.getX(i), p.getZ(i))
-  geo.setAttribute('bank', new T.BufferAttribute(bank, 1))
-  const clock = { value: 0 }
-  const mat = new T.MeshLambertMaterial()
-  mat.onBeforeCompile = (s) => {
-    s.uniforms.clock = clock
-    s.vertexShader = 'attribute float bank; varying vec3 lake;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlake=vec3(position.xz,bank);')
-    s.fragmentShader = 'uniform float clock; varying vec3 lake;\n' +
-      s.fragmentShader.replace('#include <color_fragment>', `
-        vec2 q=lake.xy;
-        float a=sin(q.x*.8+q.y*.37+clock*1.5);
-        float bend=sin(q.x*.38+clock*.49)+cos(q.y*.64-q.x*.23+clock*.7);
-        float b=sin(q.y*2.3+a*1.8+bend-clock*.85)*cos(q.x*.49+bend*.7+clock*.9);
-        float wave=cos(q.y*5.3+q.x*.45+clock*2.+bend*2.);
-        float glint=smoothstep(1.24,1.45,b+.56*wave);
-        float depth=-lake.z+.18*a;
-        if(depth<0.)discard;
-        vec3 c=mix(vec3(.19,.81,.71),vec3(.017,.33,.52),smoothstep(0.,21.,depth+.65*b));
-        c+=vec3(.019,.031,.036)*(b+wave*.5+bend*.35);
-        c+=vec3(.53,.63,.6)*(glint+1.-smoothstep(.12,.7,depth));
-        diffuseColor.rgb=c;
-      `)
+function bridge(parent: T.Group, halo: T.Texture, buildings: Buildings) {
+  const { x: bx, z: bz } = sites.bridge
+  const deck = ground(bx, bz)
+  const group = new T.Group()
+  group.position.set(bx, deck, bz)
+  parent.add(group)
+  const span = buildings.create('Bridge')
+  span.scale.set(bridgeSize.length, bridgeSize.height, bridgeSize.width)
+  span.position.y = 0.045
+  span.receiveShadow = span.castShadow = true
+  group.add(span)
+  const stone = span.material
+  const frame = new T.MeshLambertMaterial({ color: dark })
+  const lens = new T.MeshBasicMaterial()
+  const glow = new T.SpriteMaterial({ map: halo, color: 0xffb240, depthWrite: false, blending: T.AdditiveBlending })
+  const brass = new T.MeshStandardMaterial({ color: 0xb57838, metalness: 0.52, roughness: 0.54 })
+  const brasswork = [
+    new T.CylinderGeometry(0.22, 0.36, 0.19, 8).translate(0, 2.09, 0),
+    new T.CylinderGeometry(0.46, 0.29, 0.15, 8).translate(0, 2.74, 0),
+    new T.CylinderGeometry(0.55, 0.54, 0.09, 8).translate(0, 3.65, 0),
+    new T.SphereGeometry(0.1, 8, 5).translate(0, 4.21, 0),
+  ]
+  const iron = [
+    new T.CylinderGeometry(0.105, 0.19, 1.5, 8).translate(0, 2.04, 0),
+    new T.CylinderGeometry(0.27, 0.41, 0.53, 8).translate(0, 1.88, 0),
+    new T.CylinderGeometry(0.08, 0.69, 0.47, 8).translate(0, 3.94, 0),
+  ]
+  for (let i = 0; i < 8; i++) {
+    const angle = i * tau / 8
+    iron.push(new T.CylinderGeometry(0.036, 0.032, 0.96, 5).rotateZ(-0.115).translate(0.46, 3.21, 0).rotateY(angle))
   }
-  const lake = new T.Mesh(geo, mat)
-  lake.receiveShadow = true
-  group.add(lake)
-  return clock
+  const casing = mergeGeometries(iron)
+  const trim = mergeGeometries(brasswork)
+  const lantern = new T.CylinderGeometry(0.51, 0.4, 0.92, 8)
+  for (const x of [-lampX, lampX]) {
+    for (const z of [-lampZ, lampZ]) {
+      const post = new T.Mesh(casing, frame)
+      const light = new T.Mesh(lantern, lens)
+      const cap = new T.Mesh(trim, brass)
+      const aura = new T.Sprite(glow)
+      post.position.set(x, 0, z)
+      light.position.set(x, 3.21, z)
+      cap.position.set(x, 0, z)
+      aura.position.copy(light.position)
+      aura.position.z += Math.sign(z) * .55
+      aura.scale.setScalar(4.4)
+      group.add(post, light, cap, aura)
+    }
+  }
+  return (night: number, rain: number) => {
+    stone.color.setScalar(1 - 0.51 * rain)
+    lens.color.setRGB(0.78 + night, 0.49 + 0.32 * night, 0.18)
+    glow.opacity = night * 0.58
+  }
+}
+
+function moorings(root: T.Group, buildings: Buildings) {
+  const { x, z } = sites.dock
+  const house = buildings.boathouse()
+  house.position.set(x, ground(x,z)+.44,z+6)
+  house.scale.setScalar(9)
+  house.castShadow = house.receiveShadow = true
+  root.add(house)
+
+  const timber = new T.MeshLambertMaterial({color: wood})
+  const linen = new T.MeshLambertMaterial({color: cream, side: T.DoubleSide})
+  const boats = [-1,1].map(sign => {
+    const boat = new T.Group()
+    const hull = new T.SphereGeometry(1,20,10,0,tau,Math.PI/2,Math.PI/2)
+    const planks = new T.MeshLambertMaterial({color: sign<0 ? 0x954538 : 0xb37a42,side:T.DoubleSide})
+    const shell = new T.Mesh(hull,planks)
+    shell.scale.set(1.12,1,3.3)
+    const mast = new T.Mesh(new T.CylinderGeometry(.06,.085,5.8,7),timber)
+    mast.position.set(0,2.8,-.75)
+    const fabric = new T.BufferGeometry()
+    fabric.setAttribute('position', new T.Float32BufferAttribute([
+      0,5.55,-.7, 0,.74,-.7, 0,.84,2.36, .39*sign,2.27,.29,
+    ],3))
+    fabric.setIndex([0,1,3,1,2,3,2,0,3])
+    fabric.computeVertexNormals()
+    const sail = new T.Mesh(fabric,linen)
+    const deck = new T.Mesh(new T.CircleGeometry(1,20).rotateX(-Math.PI/2),timber)
+    deck.scale.set(1.12,1,3.3)
+    boat.add(shell,deck,mast,sail)
+    boat.position.set(x+5*sign,waterY+.7,32)
+    boat.rotation.y=sign*.23
+    root.add(boat)
+    return boat
+  })
+  return (t: number) => {
+    boats.forEach((boat,i)=>{
+      boat.position.y=waterY+.68+.046*sin(t*1.45+i*2)
+      boat.rotation.z=.036*sin(t*.89+i*2)
+      boat.rotation.x=.017*sin(t*1.13+i)
+    })
+  }
 }
 
 function shoreVillage(add: Add, rand: () => number) {
-  const { x: bx, z: bz } = sites.bridge
-  const deck = ground(bx, bz)
-  for (let i = -7; i <= 7; i++) {
-    const x = bx + i * 1.5
-    for (let j = -4; j <= 4; j++) {
-      add('box', (i + j) % 3 ? 0xaca797 : 0xc3bdac, x, deck - 0.12, j * 2.8, 1.47, 0.4, 2.77)
-    }
-    for (const sign of [-1, 1]) {
-      const z = sign * 12.5
-      add('box', 0x85877e, x, deck - 0.1, z, 1.49, 1.9, 0.92)
-      add('box', 0xd9d4bd, x, deck + 1, z, 1.47, 0.34, 1.22)
-      if (i % 6 === 0) {
-        add('box', 0x777368, x, deck + 1.25, z, 1.34, 2.8, 1.34)
-        add('lamp', 0xffdf81, x, deck + 3.1, z, 0.54, 0.71, 0.54)
-        add('cone', dark, x, deck + 3.95, z, 0.9, 0.8, 0.9)
-      }
-    }
-  }
   const { x, z } = sites.dock
   const y = ground(x, z) + 0.25
   for (let i = 0; i < 36; i++) {
@@ -151,12 +202,7 @@ function shoreVillage(add: Add, rand: () => number) {
       add('post', wood, x + sign * (i < 18 ? 7.6 : 2.2), y - 0.67, z + i * 0.8, 0.26, 4, 0.26)
     }
   }
-  cottage(add, x, y, z + 6, 0xf3d9a6, 0x1a68bb, 1)
-  for (const sign of [-1, 1]) {
-    add('stone', sign < 0 ? 0xb84f33 : 0xe4bc66, x + 5 * sign, waterY + 0.36, 32, 1.25, 0.88, 3.7)
-    add('post', wood, x + 5 * sign, waterY + 3.6, 32, 0.08, 6, 0.08)
-    add('cone', cream, x + 5 * sign, waterY + 4.1, 32.8, 0.1, 4.7, 1.45)
-  }
+
   // Pale outcrop and reed beds on the far shore.
   for (let i = 0; i < 48; i++) {
     const a = rand() * tau, r = rand() * 10
@@ -271,10 +317,12 @@ function harvest(add: Add, rand: () => number) {
   add('cone', 0xd79029, a, h + 10.2, b, 1.56, 2.4, 1.56)
 }
 
-export function regionsScene(scene: T.Scene) {
+export function regionsScene(scene: T.Scene, buildings: Buildings, env: Atmos) {
   const root = new T.Group(), rand = random(789)
   scene.add(root)
-  const clock = water(root)
+  const clock = { value: 0 }
+  const updateWater = lake(root, env)
+  const updateBoats = moorings(root, buildings)
   const anchor = { value: v() }
   const { add, finish } = workshop(root, clock, anchor)
   shoreVillage(add, rand)
@@ -296,6 +344,7 @@ export function regionsScene(scene: T.Scene) {
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 128, 128)
   const map = new T.CanvasTexture(canvas)
+  const updateBridge = bridge(root, map, buildings)
   const mist = Array.from({ length: 24 }, () => {
     const sprite = new T.Sprite(new T.SpriteMaterial({ map, depthWrite: false, opacity: 0.24 }))
     sprite.scale.set(65, 8, 1)
@@ -303,12 +352,15 @@ export function regionsScene(scene: T.Scene) {
     root.add(sprite)
     return sprite
   })
-  return (active: boolean, t: number, night: number, p: T.Vector3) => {
+  return (active: boolean, t: number, night: number, rain: number, p: T.Vector3, camera: T.Camera) => {
     root.visible = active
     if (!active) return
+    updateBridge(night, rain)
     anchor.value.copy(p)
     anchor.value.y += 9
     clock.value = t
+    updateWater(t, camera)
+    updateBoats(t)
     lights.forEach((p, i) => positions.setXYZ(i, p.x + sin(i + t), p.y + cos(i + t * 1.4), p.z + sin(t * 0.7 + i)))
     positions.needsUpdate = true
     mist.forEach((m, i) => {

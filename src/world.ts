@@ -47,12 +47,61 @@ export function nearestSite(p: Point) {
 
 // Signed metres to the shore. The stone deck spans the stream at z = 0.
 export const waterY = -5
+export const deckY = -1.45
+export const railZ = 12.75
+// Extend the stream under the raised deck for rendering only.
+export function streamBed(x: number, z: number) {
+  return Math.max(Math.abs(x - sites.bridge.x) - 6.2, Math.abs(z) - 16)
+}
+// Low meadow islands and sandy spits are dry, but too small to land the castle.
+// Local axes run along the inlet and across it. The grid keeps the same outline
+// available to the chart, collision probes, grass and the water surface.
+const banks = [
+  // across, along, half-width, half-length
+  [-6, 5, 9, 7.8], [8, 3, 8.4, 12], [14, 10, 8.7, 8],
+  [-7.7, 22, 5.7, 3.5], [-24, 34, 18.7, 6.4],
+  [14, 30, 8, 4.4], [29, 34, 12, 8.8],
+  [-16, 51, 15.6, 6.8], [-4, 53, 6.3, 3.6],
+  [25, 55, 12, 6.2], [4, 69, 9.8, 4.1],
+]
+const islets = new Float32Array(121 * 121)
+for (let j = 0; j <= 120; j++) {
+  for (let i = 0; i <= 120; i++) {
+    const x = i - 70, z = j - 98
+    const u = .893*x - .45*z + .64*Math.sin(z*.44) + .29*Math.cos(x*.87 + z*.17)
+    const w = -.45*x - .893*z + .74*Math.sin(x*.35 + z*.15) + .21*Math.sin(z*.67 - x*.76)
+    let d = -50
+    for (const [a,b,rx,rz] of banks) {
+      const edge = (1 - Math.hypot((u-a)/rx, (w-b)/rz)) * Math.min(rx,rz)
+      // Smooth neighbouring lobes into continuous points of land.
+      const blend = Math.max(0, 1 - Math.abs(d-edge) / 2.6)
+      d = Math.max(d, edge) + .65 * blend * blend
+    }
+    // Leave a continuous berth around both moored boats.
+    d = Math.min(d, Math.hypot((x+1)*.85, z+72) - 12)
+    // Erode the circular rim inland with broad, asymmetric headlands.
+    const rim = Math.hypot((x+10)*.9,z+41)-43
+    const inlets = Math.max(0, Math.sin(.23*x + .14*z) + Math.cos(.17*z - .15*x))
+    const rimOffset = inlets * Math.min(2.3, Math.abs(x+10) * .15)
+    // Keep each small spit below the clearance required to land.
+    islets[j * 121 + i] = Math.min(6, Math.max(d, rim + rimOffset))
+  }
+}
+function meadowBank(x: number, z: number) {
+  const u = x-124, w = z-6, i = Math.floor(u), j = Math.floor(w)
+  const k = j * 121 + i, f = u-i, g = w-j
+  return ((1-f)*islets[k]+f*islets[k+1])*(1-g) + ((1-f)*islets[k+121]+f*islets[k+122])*g
+}
 export function shore(x: number, z: number) {
   if (x < 80 || x > 280 || z < -92 || z > 145) return 36
-  const lake = Math.hypot((x - 184) * 0.9, z - 63) - 43
-  const bend = 128 + 28 * Math.max(0, Math.min(1, (z - 16) / 44)) + 3 * Math.sin(z * 0.09)
+  let lake = Math.hypot((x - 184) * 0.9, z - 63) - 43
+  if (lake < 7) lake = Math.max(lake, meadowBank(x, z))
+  const channel = Math.min(z, 56)
+  const bend = 128 + 28 * Math.max(0, (channel - 16) / 44) + 3 * Math.sin(channel * 0.09)
   // Bound the horizontal distance by the steepest section of the meander.
-  const brook = Math.max((Math.abs(x - bend) - 5.5) * 0.74, -52 - z, z - 63)
+  const brook = z > 56
+    ? (Math.hypot(x - bend, z - channel) - 5.5) * .74
+    : Math.max((Math.abs(x - bend) - 5.5) * .74, -52 - z)
   return Math.min(lake, Math.max(brook, 14 - Math.abs(z)))
 }
 // The farthest claw, including toe, stride and a margin for turning.

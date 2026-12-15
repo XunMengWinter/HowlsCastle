@@ -122,6 +122,12 @@ export class Director {
       this.level = [8.12, 1.94, 8.12, 0, 8.8][i]
     }
   }
+  lookAcrossLake() {
+    this.free.set(201, -1.35, 96)
+    this.az = this.cam.aspect < 1 ? 0.94 : 0.832
+    this.tilt = 0.098
+    this.blend = 0
+  }
   down(...keys: string[]) {
     return keys.some((k) => this.keys.has(k))
   }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Journey } from './journey'
 import { v, lerp, damp, cos, sin, noise, tau } from './math'
 export type Atmos = {
   time: number
@@ -30,7 +31,8 @@ function reflections(map: T.Texture) {
   return texture
 }
 
-export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
+export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmos, journey: Journey) {
+  alpine.wrapS = T.MirroredRepeatWrapping
   const sun = new T.DirectionalLight(),
     hemi = new T.HemisphereLight()
   sun.castShadow = true
@@ -45,6 +47,8 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
   map.wrapS = T.MirroredRepeatWrapping
   const u = {
     cloud: { value: map },
+    alpine: { value: alpine },
+    lake: { value: 0 },
     clock: { value: 0 },
     night: { value: 0 },
     dawn: { value: 0 },
@@ -60,9 +64,9 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
       side: T.BackSide,
       depthWrite: false,
       uniforms: u,
-      vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}`,
       fragmentShader: `
-  uniform sampler2D cloud;uniform float clock,night,dawn,dusk,storm,haze;
+  uniform sampler2D cloud,alpine;uniform float lake;uniform float clock,night,dawn,dusk,storm,haze;
   uniform float snow;
   uniform vec3 horizon;
   varying vec3 ray;
@@ -75,6 +79,11 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     vec3 day=texture2D(cloud,uv).rgb;
     day=mix(day,vec3(.066,.32,.74),smoothstep(.57,.94,h));
     day=mix(day,vec3(.56,.78,.90),1.-smoothstep(-.06,.035,d.y));
+    // Two mirrored repeats around the horizon, fixed to the compass.
+    float presence=lake*(1.-smoothstep(.25,.42,h));
+    vec3 ridge=texture2D(alpine,vec2(.965-.63661977*a,clamp((d.y+.052)*2.71,0.,1.))).rgb;
+    ridge=mix(ridge,vec3(.82,.91,.97),.09+.24*(1.-smoothstep(.0,.24,h)));
+    day=mix(day,ridge,presence);
     float c=smoothstep(.39,1.,day.r);
     float low=exp(-h*4.);
     vec3 sky=mix(vec3(.205,.24,.55),vec3(1.,.55,.32),low);
@@ -82,7 +91,9 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     vec3 evening=mix(sky,pink,c)*(.4+day.g*.74);
     day=mix(day,evening,dusk);
     day=mix(day,mix(vec3(.50,.67,.89),vec3(1.,.84,.71),low)+day.r*.16,dawn);
+    day=mix(day,ridge*vec3(1.04,.93,.88)+vec3(.05,.02,.01),dawn*presence*.68);
     vec3 dark=mix(vec3(.031,.051,.17),vec3(.15,.28,.48),low)+vec3(.11,.11,.20)*c*(.25+low);
+    dark=mix(dark,ridge*vec3(.25,.38,.59),presence*.89);
     vec2 st=vec2(a*106.,h*106.);
     float n=rand(floor(st));
     float star=1.-smoothstep(.008,.095,length(fract(st)-.5));
@@ -94,7 +105,8 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     col=mix(col,vec3(.37,.49,.59)*(.6+.5*day.g)*(1.-.68*night),storm*.9);
     col=mix(col,vec3(.88,.92,.94)*(1.-.69*night),haze*.78);
     col=mix(col,horizon,snow*(1.-smoothstep(.01,.23,d.y)));
-    gl_FragColor=vec4(col,1.);
+    gl_FragColor=sRGBTransferEOTF(vec4(col,1.));
+    #include <colorspace_fragment>
   }`,
     }),
   )
@@ -164,6 +176,8 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     u.dusk.value = sunset
     u.storm.value = rain + snow * 0.59
     u.haze.value = mist + snow * 0.38
+    u.lake.value = journey.active ? 1 - T.MathUtils.smoothstep(
+      Math.hypot(cam.position.x - 184, cam.position.z - 63), 64, 125) : 0
     dome.position.copy(cam.position)
     peaks.position.set(cam.position.x, 0, cam.position.z)
     const pal = palettes[env.time]
@@ -179,13 +193,14 @@ export function sky(scene: T.Scene, map: T.Texture, env: Atmos) {
     fog.color.lerp(horizon, k)
     u.snow.value = snow
     u.horizon.value.copy(fog.color).convertLinearToSRGB()
-    fog.density = lerp(fog.density, pal[6] + mist * 0.01 + rain * 0.0065 + snow * 0.008, k)
+    fog.density = lerp(fog.density, pal[6] + .003 * u.lake.value + mist * 0.01 + rain * 0.0065 + snow * 0.008, k)
     peaks.children.forEach((obj, i) => {
       const mat = (obj as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>).material
       mat.color.setScalar(0.65 - 0.22 * night)
       mat.emissive.copy(fog.color).multiplyScalar((i ? 0.31 : 0.405) + snow * 0.4)
       mat.transparent = true
-      mat.opacity = (i ? 0.81 : 0.82) * Math.max(0, 1 - 0.96 * mist - 0.8 * rain - 0.32 * dawn - 0.66 * snow)
+      obj.visible = u.lake.value < 1
+      mat.opacity = (1 - u.lake.value) * (i ? 0.81 : 0.82) * Math.max(0, 1 - 0.96 * mist - 0.8 * rain - 0.32 * dawn - 0.66 * snow)
     })
   }
 }

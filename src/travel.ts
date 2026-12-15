@@ -88,10 +88,11 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     d.range = 51
     d.tilt = 0.27
     d.level = 10.5
-    d.az = -Math.PI / 2 - (d.cam.aspect < 0.9 ? 0.017 : 0.14)
+    d.az = -Math.PI / 2 - (d.cam.aspect < 0.9 ? -0.12 : 0.09)
     chime = region = 0
     entry()
     if (fresh) announce('靠近风车，点亮第一处地标', 4)
+    else if (j.adjusted) announce('落脚点已调整到附近空地', 4)
     else announce('继续旅行 · 按 W 或推摇杆启程')
   }
   function welcome(confirm = false) {

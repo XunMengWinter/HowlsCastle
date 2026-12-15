@@ -1,4 +1,4 @@
-import { shore, waterY } from './world.ts'
+import { shore, waterY, sites, deckY } from './world.ts'
 import { Vector3, MathUtils } from 'three'
 export const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 export const { sin, cos, PI, hypot, abs, max, min } = Math,
@@ -31,7 +31,12 @@ export function ground(x: number, z: number) {
   const d = shore(x, z)
   if (d > 32) return h
   const bank = waterY + 0.18 + MathUtils.smoothstep(d, 0, 10) * 1.2
-  return lerp(bank, h, MathUtils.smoothstep(d, 10, 32))
+    + (z > 15 && x > 134 ? 0.42 * MathUtils.smoothstep(d, -0.25, 1.4)
+      * (1 - MathUtils.smoothstep(d, 2, 9)) : 0)
+  const terrain = lerp(bank, h, MathUtils.smoothstep(d, 10, 32))
+  const ramp = MathUtils.smoothstep(abs(x - sites.bridge.x), 11.25, 26)
+  const side = MathUtils.smoothstep(abs(z - sites.bridge.z), 11.8, 14)
+  return lerp(deckY, terrain, max(ramp, side))
 }
 export function normal(x: number, z: number) {
   return v(ground(x - 0.2, z) - ground(x + 0.2, z), 0.4, ground(x, z - 0.2) - ground(x, z + 0.2)).normalize()

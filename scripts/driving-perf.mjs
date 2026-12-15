@@ -13,7 +13,7 @@ try {
   if (!soak) {
     const results = []
     for (const [name, x, z, heading, height] of [
-      ['high', 22, 5, 0, 58], ['forest', 223, 144, -2.57, 0], ['shore', 193, 0, -0.28, 0],
+      ['village', 39, 0, 0, 0], ['high', 22, 5, 0, 58], ['forest', 223, 144, -2.57, 0], ['shore', 193, 0, -0.28, 0],
     ]) {
       const result = await p.evaluate(async ([x, z, heading, height]) => {
         const { walker: w, director: d, renderer } = window.lab

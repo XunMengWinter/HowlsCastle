@@ -21,7 +21,7 @@ try {
   await p.goto(url)
   await p.waitForSelector('[data-ready]')
   await p.waitForTimeout(650)
-  for (const asset of ['clouds.jpg', 'hull.glb', 'enamel.webp']) assert.equal(count(asset), 1)
+  for (const asset of ['clouds.jpg', 'alpine.jpg', 'hull.glb', 'village.glb', 'enamel.webp']) assert.equal(count(asset), 1)
   assert.equal(count('enamel-8k.webp'), 0)
   const capable = await p.evaluate(() => {
     const gl = document.querySelector('body > canvas').getContext('webgl2')

@@ -1,4 +1,5 @@
-import { field, roadDistance, shore, woodland } from './world'
+import { village } from './village'
+import { streamBed, sites, field, roadDistance, shore, woodland } from './world'
 import type { Flight } from './flight'
 import type { Atmos } from './sky'
 import * as T from 'three'
@@ -54,7 +55,7 @@ function cloudShadow(s: T.WebGLProgramParametersWithUniforms) {
    shade*=1.-.61*(1.-smoothstep(.32,1.72,distance(feet[i],posWS)));
  }
  if(exploring>.5) {
-   vec2 mill=p-vec2(67.,-14.);
+   vec2 mill=p-vec2(${village.tower.x}.,${village.tower.z}.);
    shade*=.52+.48*smoothstep(2.4,6.8,length(mill));
    shade*=.66+.34*smoothstep(0.,2.6,length(p-vec2(58.,-8.)));
  }
@@ -115,18 +116,22 @@ function patch(ix: number, iz: number, mat: T.Material, active: boolean) {
     flex.push(weight)
   }
   const petals = [0xfffbea, 0xffbf0b, 0xff4b2b, 0xc2a2ff, 0xf17da0].map((x) => new T.Color(x))
+  const white = new T.Color(0xfff8df)
   const middle = new T.Color(0xffac0e),
     pollen = new T.Color(0x553025)
   for (let j = 0; j < 2950; j++) {
     const x = (ix + rand()) * 16,
       z = (iz + rand()) * 16,
-      y = ground(x, z) - 0.046
-    if (active && (shore(x, z) < 1 || field(x, z) || roadDistance(x, z) < 2.1)) continue
+      y = (active ? villageFloor(x, z, ground(x, z), true) : ground(x, z)) - 0.046
+    const verge = active ? roadDistance(x, z) : 30
+    const lakeside = active && x > 134 && x < 242 && z > 15 && z < 114 && shore(x,z) < 9
+    if (active && (shore(x, z) < (lakeside ? .28 : 1) || streamBed(x, z) < 1.5 || field(x, z) || verge < 2.1 ||
+      (Math.abs(x - sites.bridge.x) < 11.5 && Math.abs(z) < 13))) continue
     tint(x, z, col)
     const h = (0.25 + rand() * 0.41) * (0.45 + noise(x * 0.44, z * 0.44))
     const a = rand() * tau
-    const flower = j < 305 && noise(x * 0.24, z * 0.24) + rand() * 0.58 > 0.78
-    const b = flower ? 0.55 + rand() * 0.51 : h,
+    const flower = j < (lakeside ? 630 : 305) && noise(x * 0.24, z * 0.24) + rand() * 0.58 > 0.78
+    const b = (flower ? (0.55 + rand() * 0.51) * (lakeside ? .77 : 1) : h * (lakeside ? .74 : 1)) * (0.28 + 0.72 * T.MathUtils.smoothstep(verge, 2, 3.5)),
       w = flower ? 0.014 : 0.021 + rand() * 0.044
     const dx = w * cos(a),
       dz = w * sin(a),
@@ -141,10 +146,22 @@ function patch(ix: number, iz: number, mat: T.Material, active: boolean) {
     point(x + dx, y, z + dz, shadow, 0)
     point(x + l, y + b, z, tip, b)
     idx.push(n, n + 1, n + 2)
+    if (lakeside) {
+      const count = verge > 4 ? 3 : 1
+      for (let k = 1; k <= count; k++) {
+        const m = flex.length
+        const u = cos(a+k*2.4), v = sin(a+k*2.4)
+        const height = h * (.51 + .13*k)
+        point(x-.021*v,y,z+.021*u,shadow,0)
+        point(x+.021*v,y,z-.021*u,shadow,0)
+        point(x+u*.2,y+height,z+v*.2,tip,height)
+        idx.push(m,m+1,m+2)
+      }
+    }
     if (!flower) continue
     const type = Math.floor(5 * ((0.76 * noise(x * 0.38, z * 0.38) + 0.62 * rand()) % 1))
-    const r = 0.103 + rand() * 0.091,
-      pc = petals[type],
+    const r = (0.103 + rand() * 0.091) * (lakeside ? .74 : 1),
+      pc = petals[lakeside && type === 2 ? 4 : type],
       cc = type === 2 ? pollen : middle
     const ax = rand() * 1.42 - 0.71,
       az = rand() * 1.42 - 0.71
@@ -152,6 +169,30 @@ function patch(ix: number, iz: number, mat: T.Material, active: boolean) {
       const u = cos(a) * s * r,
         w = sin(a) * s * r
       point(x + l + u, y + b + dh * r + u * ax + w * az, z + w, c, b)
+    }
+    if (lakeside) {
+      // A crossed stem with nonzero tip width keeps the petals attached edge-on.
+      for (const [sx,sz] of [[.012,0],[0,.012]]) {
+        const k = flex.length
+        point(x-sx,y,z-sz,shadow,0)
+        point(x+sx,y,z+sz,shadow,0)
+        point(x+l+sx,y+b,z+sz,col,b)
+        point(x+l-sx,y+b,z-sz,col,b)
+        idx.push(k,k+1,k+2,k,k+2,k+3)
+      }
+      // Rounded outer lobes and a raised centre read even against the sky reflection.
+      const light = tip.copy(pc).lerp(white, .28)
+      for (let i = 0; i < 7; i++) {
+        const a = tau * i / 7
+        const k = flex.length
+        floret(a, 0, .03, cc)
+        floret(a-.49, .65, .14, pc)
+        floret(a-.19, 1, .26, light)
+        floret(a+.19, 1, .26, light)
+        floret(a+.49, .65, .14, pc)
+        idx.push(k,k+1,k+2,k,k+2,k+3,k,k+3,k+4)
+      }
+      continue
     }
     n = flex.length
     floret(0, 0, 0.16, cc)
@@ -176,6 +217,7 @@ function patch(ix: number, iz: number, mat: T.Material, active: boolean) {
   g.setAttribute('normal', new T.BufferAttribute(normals, 3))
   g.setIndex(idx)
   const mesh = new T.Mesh(g, mat)
+  mesh.layers.set(1)
   mesh.receiveShadow = true
   return mesh
 }
@@ -207,6 +249,21 @@ function fir() {
   return g
 }
 const pine = fir()
+// Blend the terrain into the foundations only inside the protected footprints.
+const pads = [village.tower, ...village.houses].map(({ x, z, scale }) =>
+  ({ x, z, y: ground(x, z), radius: scale * 3.1 }))
+function villageFloor(x: number, z: number, height: number, grass = false) {
+  if (x < 35 || x > 108 || z > -13 || z < -54) return height
+  for (const pad of pads) {
+    const d = Math.hypot(x - pad.x, z - pad.z)
+    if (d < pad.radius + 3) {
+      const blend = T.MathUtils.smoothstep(d, pad.radius, pad.radius + 3)
+      const sink = grass ? 1.3 * (1 - T.MathUtils.smoothstep(d, pad.radius * 0.82, pad.radius + 0.5)) : 0
+      return T.MathUtils.lerp(pad.y, height, blend) - sink
+    }
+  }
+  return height
+}
 function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, active: boolean) {
   const group = new T.Group()
   const size = 80,
@@ -219,12 +276,24 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + ix * size,
       z = p.getZ(i) + iz * size
-    p.setXYZ(i, x, ground(x, z), z)
+    const height = active ? villageFloor(x, z, ground(x, z)) : ground(x, z)
+    const bed = active ? T.MathUtils.smoothstep(streamBed(x, z), -0.5, 1.5) : 1
+    p.setXYZ(i, x, T.MathUtils.lerp(-5.5, height, bed), z)
     tint(x, z, col)
     if (active) {
+      if (x > 35 && x < 108 && z > -54 && z < -13) {
+        for (const pad of pads) {
+          const d = Math.hypot(x - pad.x, z - pad.z)
+          col.multiplyScalar(0.52 + 0.48 * T.MathUtils.smoothstep(d, pad.radius * 0.63, pad.radius + 1.2))
+        }
+      }
       col.lerp(shade, 1 - T.MathUtils.smoothstep(woodland(x, z), 0.7, 1.15))
       if (field(x, z)) col.copy(gold).multiplyScalar(0.94 + Math.sin(x * 2) * 0.16)
-      col.lerp(sand, 1 - T.MathUtils.smoothstep(shore(x, z), 0, 6))
+      const bank = shore(x,z)
+      if (x > 134 && z > 15 && z < 119 && x < 240) {
+        col.lerp(sunlit, .4 * (1 - T.MathUtils.smoothstep(bank, 4, 14)))
+        col.lerp(deep, 1 - T.MathUtils.smoothstep(bank, 0, 1.5))
+      } else col.lerp(sand, 1 - T.MathUtils.smoothstep(bank, 0, 6))
       col.lerp(sand, 1 - T.MathUtils.smoothstep(roadDistance(x, z) + hash(x, z) * 0.55, 1.9, 3.3))
     }
     col.multiplyScalar(0.9 + 0.2 * hash(i, 100))
@@ -251,7 +320,7 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
       {
         const w = h * (0.55 + rand() * 0.46)
         const color = rand()
-        if (active && (shore(a, b) < 8 || field(a, b) || roadDistance(a, b) < 13 || woodland(a, b) < 1)) continue
+        if (active && ((a > 37 && a < 105 && b > -50 && b < -14) || shore(a, b) < 8 || field(a, b) || roadDistance(a, b) < 13 || woodland(a, b) < 1)) continue
         dummy.position.set(a, y - 0.64, b)
         dummy.scale.set(w, h, w)
         dummy.updateMatrix()
@@ -284,6 +353,16 @@ export function meadow(scene: T.Scene, env: Atmos) {
     forest = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   mat.onBeforeCompile = (s) => {
     cloudShadow(s)
+    s.fragmentShader = s.fragmentShader.replace('float flecks=', `
+      if(exploring>.5 && p.x>=0. && p.x<118. && abs(p.y)<15.){
+        float mid=p.x<60.?-.14*p.x+2.5*sin(.11*p.x):
+          p.x<88.?mix(-7.621,-4.,(p.x-60.)/28.):mix(-4.,0.,clamp((p.x-88.)/21.,0.,1.));
+        float rut=abs(p.y-mid)+.15*(grain(p*1.9)-.5);
+        float wheel=1.-smoothstep(.24,.46,abs(rut-1.17));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.89,.66,.34),wheel*.93);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.39,.085),.59*(1.-smoothstep(.21,.84,rut)));
+      }
+      float flecks=`)
     s.vertexShader =
       'attribute float canopy; uniform vec3 anchor;\n' +
       s.vertexShader.replace(

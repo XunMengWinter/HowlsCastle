@@ -23,7 +23,7 @@ function terrain() {
       const light = 65 + h * 1.8 + 12 * (ground(x + 1, z + 1) - h) + rand() * 4
       const bank = shore(x, z)
       c.fillStyle = bank < 0 ? (bank < -5 ? '#368ba4' : '#62b9b0') :
-        bank < 3 ? '#e6d396' : field(x, z) ? (i % 3 ? '#dbac50' : '#eac467') :
+        bank < 3 ? (x > 134 && z > 15 ? '#a9cd71' : '#e6d396') : field(x, z) ? (i % 3 ? '#dbac50' : '#eac467') :
         woodland(x, z) < 1 ? '#548368' : 'hsl(' + (90 - h * 2) + ',34%,' + light + '%)'
       c.fillRect(i, j, 1, 1)
       if (Math.floor(h / 2) !== Math.floor(ground(x, z + 1) / 2)) {

@@ -71,12 +71,22 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
       ['film', '电影视角'],
       ['fly', '自由探索'],
       ['wings', '驾驶跟随'],
+      ['camera', '花湖远眺'],
     ],
   ]
   let auto = false,
     elapsed = 0
   function view(i: number) {
     close()
+    if (i === 5) {
+      if (!journey.active) return
+      view(3)
+      w.moving = false
+      d.lookAcrossLake()
+      refreshDriving()
+      toast(touch ? '拖动环顾 · 罗盘返回' : 'H 隐藏界面 · R 回到城堡')
+      return
+    }
     if (i === 3 || d.mode === 3) releaseStick()
     d.switchTo(i)
     refresh()
@@ -98,6 +108,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     wrap.append(button, panel)
     $('selectors').append(wrap)
     button.onclick = () => {
+      if (i === 2) panel.children[5].toggleAttribute('hidden', !journey.active)
       const show = panel.hidden
       close()
       panel.hidden = !show
@@ -155,8 +166,9 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     }
   }
   $('flight').onclick = () => {
-    if (w.flight.stage === 'ground' && d.mode !== 4) view(4)
-    if (!w.toggleFlight()) toast('请到岸边降落')
+    const launch = w.flight.stage === 'ground'
+    if (w.toggleFlight() && launch && d.mode !== 4) view(4)
+    drivingNotice()
     refreshDriving()
   }
   $('walk').onclick = () => {
@@ -263,6 +275,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     if (k === 'Space') $('flight').click()
     if (k === 'KeyP') $('walk').click()
     if (k === 'KeyC') view((d.mode + 1) % 5)
+    if (k === 'KeyL' && journey.active) view(5)
     if (k === 'KeyR') view(0)
     if (k === 'KeyV') $('audio').click()
     if (k === 'KeyF') $('full').click()
@@ -272,7 +285,13 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
   window.onkeyup = (ev) => d.keys.delete(ev.code)
   $('stick').hidden = $('thrust').hidden = !touch
   refresh()
+  function drivingNotice() {
+    if (!w.warning) return
+    if (!$('hud').hidden) toast(w.warning)
+    w.warning = ''
+  }
   function update(dt: number) {
+    drivingNotice()
     trip.update(dt)
     refreshDriving()
     if (!$('altitude').hidden) {

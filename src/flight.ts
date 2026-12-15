@@ -18,6 +18,7 @@ export class Flight {
   spread = 0
   power = 0
   compression = 0
+  private motor = 0
   private approach = 0
   private duration = 0
 
@@ -47,7 +48,9 @@ export class Flight {
     const pilot = this.stage === 'fly'
     const throttleScale = pilot ? 1 : this.stage === 'takeoff' ? smooth(this.height, 4, 11) : 0
     const speed = throttle * (throttle < 0 ? 5 : boost ? 17 : 9)
-    this.velocity = damp(this.velocity, speed * throttleScale, throttleScale ? 1.65 : 4, dt)
+    if (!throttleScale || this.motor * throttle <= 0) this.motor = this.velocity
+    this.motor = damp(this.motor, speed * throttleScale, throttleScale ? 1.65 : 4, dt)
+    this.velocity = this.motor
     this.climb = damp(this.climb, pilot ? vertical * (boost ? 12 : 7) : 0, 3, dt)
     this.bank = damp(this.bank, -turn * 0.24 * this.tuck, 3, dt)
     const flare = this.stage === 'takeoff' ? 0.1 : this.stage === 'brake' ? 0.09 : 0

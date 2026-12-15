@@ -167,3 +167,20 @@ for (let x = -66; x <= 287; x += 2.25) {
   }
 }
 console.log('Road index matches the reference path.')
+
+// Small islands show above the water, but cannot safely support four feet.
+// The berths and approach to the hidden lake chest must stay open.
+for (const [x,z] of [[177,88],[164,67],[201,96]]) {
+  const visitor = new Walker()
+  visitor.reset(x,z,0,false,true)
+  Object.assign(visitor.flight, {stage: 'fly', spread: 1, height: 15})
+  assert(shore(x,z) > 0 && shore(x,z) < clearance)
+  assert(!visitor.toggleFlight())
+  assert.equal(visitor.flight.stage,'fly')
+}
+for (const x of [188,198]) {
+  for (let z = 29; z <= 35; z++) assert(shore(x,z) < -1.2)
+}
+assert(shore(184,63) < 0)
+assert(shore(boxes.lake.x,boxes.lake.z) > clearance)
+console.log('Flower islands, open water, boat moorings and lake chest passed.')

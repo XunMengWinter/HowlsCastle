@@ -13,14 +13,17 @@
     "build": "tsc --noEmit && vite build && node scripts/standalone.mjs",
     "deploy": "tsc --noEmit && vite build && cf deploy ./dist",
     "preview": "vite preview",
+    "model:village": "node scripts/repair-mill.mjs && node scripts/village-models.mjs",
     "model": "node scripts/model.mjs",
     "check": "node --experimental-strip-types scripts/check.mjs",
+    "check:lake": "node scripts/lake-check.mjs",
+    "check:village": "node --experimental-strip-types scripts/village-plan.mjs && node scripts/village-check.mjs && node --experimental-strip-types scripts/village-drive.mjs",
     "check:touch": "node scripts/touch-check.mjs",
     "check:release": "node --experimental-strip-types scripts/release-check.mjs",
     "check:perf": "node scripts/driving-perf.mjs",
     "check:soak": "node scripts/driving-perf.mjs --soak",
     "check:web": "node scripts/web-check.mjs",
-    "test": "node --experimental-strip-types scripts/walk-test.mjs && node --experimental-strip-types scripts/legs-test.mjs && node --experimental-strip-types scripts/flight-test.mjs && node --experimental-strip-types scripts/journey-test.mjs && node --experimental-strip-types scripts/regions-test.mjs"
+    "test": "node --experimental-strip-types scripts/walk-test.mjs && node --experimental-strip-types scripts/legs-test.mjs && node --experimental-strip-types scripts/flight-test.mjs && node --experimental-strip-types scripts/journey-test.mjs && node --experimental-strip-types scripts/regions-test.mjs && node --experimental-strip-types scripts/village-test.mjs && node --experimental-strip-types scripts/buildings-test.mjs"
   },
   "dependencies": {
     "three": "0.180.0"
