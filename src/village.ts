@@ -1,3 +1,4 @@
+import { regionSolids, type Solid } from './landmarks.ts'
 import { cos, ground, hash, sin } from './math.ts'
 import { inside, sites, railZ, type Point } from './world.ts'
 
@@ -5,6 +6,7 @@ import { inside, sites, railZ, type Point } from './world.ts'
 export const millHeight = 11
 export const axle = { y: 0.6267 * millHeight, z: 3.47, x: -0.001 * millHeight }
 export const rotorSize = 9.5
+export const rotorAngle = (t: number) => .4 + t * .54 + .14 * sin(.81 * t)
 export const stoneHeight = 4.85,
   timberHeight = 5.5
 export const bridgeSize = { length: 24, height: 30, width: 30 }
@@ -41,15 +43,6 @@ export function farmAt(i: number, j: number): Farm {
   return { tower, houses }
 }
 
-// Vertical prisms. A nonzero radius rounds a rectangle or defines a circular tower.
-export type Solid = Point & {
-  kind: 'tower' | 'sails' | 'wall' | 'eaves' | 'rail' | 'lantern'
-  yaw: number
-  halfX: number
-  halfZ: number
-  radius: number
-  top: number
-}
 function structures({ tower: b, houses }: Farm): Solid[] {
   const floor = ground(b.x, b.z)
   const parts: Solid[] = [
@@ -99,11 +92,13 @@ for (const sign of [-1, 1]) {
   }
 }
 
+const staticSolids = [...villageSolids, ...regionSolids]
+
 // Match the renderer's deterministic grid outside the chart, even with the camera miles away.
 export function solidsAt(p: Point) {
   const i = Math.round((p.x + 31) / 225),
     j = Math.round((p.z + 41) / 225)
-  if (Math.abs(p.x + 31 - i * 225) > 88 || Math.abs(p.z + 41 - j * 225) > 88) return villageSolids
+  if (Math.abs(p.x + 31 - i * 225) > 88 || Math.abs(p.z + 41 - j * 225) > 88) return staticSolids
   const farm = farmAt(i, j)
-  return inside(farm.tower) ? villageSolids : villageSolids.concat(structures(farm))
+  return inside(farm.tower) ? staticSolids : staticSolids.concat(structures(farm))
 }

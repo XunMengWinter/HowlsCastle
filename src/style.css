@@ -573,6 +573,11 @@ button:disabled {
   }
 }
 @media (max-height: 540px) {
+  .exploring .select:last-child .options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: min(322px, 94vw);
+  }
   .options button {
     padding: 6px 12px;
   }

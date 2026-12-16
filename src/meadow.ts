@@ -1,3 +1,5 @@
+import { sightline } from './planting'
+import { pier } from './landmarks'
 import { village } from './village'
 import { streamBed, sites, field, roadDistance, shore, woodland } from './world'
 import type { Flight } from './flight'
@@ -16,7 +18,7 @@ function tint(x: number, z: number, c: T.Color) {
     .lerp(sunlit, Math.max(0, u * 2 - 0.88))
 }
 const exploring = { value: 0 }
-const snow = { value: 0 }
+const snow = { value: 0 }, wet = { value: 0 }
 const wash = { value: 0 }
 const time = { value: 0 }
 const anchor = { value: v() }
@@ -125,6 +127,7 @@ function patch(ix: number, iz: number, mat: T.Material, active: boolean) {
       y = (active ? villageFloor(x, z, ground(x, z), true) : ground(x, z)) - 0.046
     const verge = active ? roadDistance(x, z) : 30
     const lakeside = active && x > 134 && x < 242 && z > 15 && z < 114 && shore(x,z) < 9
+    if (active && Math.abs(x - pier.x) < 8.52 && z > pier.z - 13.8 && z < pier.z) continue
     if (active && (shore(x, z) < (lakeside ? .28 : 1) || streamBed(x, z) < 1.5 || field(x, z) || verge < 2.1 ||
       (Math.abs(x - sites.bridge.x) < 11.5 && Math.abs(z) < 13))) continue
     tint(x, z, col)
@@ -288,7 +291,10 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
         }
       }
       col.lerp(shade, 1 - T.MathUtils.smoothstep(woodland(x, z), 0.7, 1.15))
-      if (field(x, z)) col.copy(gold).multiplyScalar(0.94 + Math.sin(x * 2) * 0.16)
+      if (field(x, z)) {
+        const plot = Math.floor((x + 53) / 39) + Math.floor((z - 102) / 33) * 2
+        col.copy(gold).multiplyScalar(.82 + .09 * (plot % 4) + sin(x * 2) * .13)
+      }
       const bank = shore(x,z)
       if (x > 134 && z > 15 && z < 119 && x < 240) {
         col.lerp(sunlit, .4 * (1 - T.MathUtils.smoothstep(bank, 4, 14)))
@@ -353,6 +359,8 @@ export function meadow(scene: T.Scene, env: Atmos) {
     forest = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   mat.onBeforeCompile = (s) => {
     cloudShadow(s)
+    s.uniforms.wet = wet
+    s.fragmentShader = 'uniform float wet;\n' + s.fragmentShader
     s.fragmentShader = s.fragmentShader.replace('float flecks=', `
       if(exploring>.5 && p.x>=0. && p.x<118. && abs(p.y)<15.){
         float mid=p.x<60.?-.14*p.x+2.5*sin(.11*p.x):
@@ -361,6 +369,11 @@ export function meadow(scene: T.Scene, env: Atmos) {
         float wheel=1.-smoothstep(.24,.46,abs(rut-1.17));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.89,.66,.34),wheel*.93);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.39,.085),.59*(1.-smoothstep(.21,.84,rut)));
+      }
+      if (exploring>.5 && p.x>-54. && p.x<105. && p.y>101. && p.y<236.) {
+        vec2 edging=mod(p+vec2(53.,-102.),vec2(39.,33.));
+        float berm = 1.-smoothstep(1.,2.8,min(edging.x,edging.y));
+        diffuseColor.rgb *= (1.-wet*(.19+.34*berm));
       }
       float flecks=`)
     s.vertexShader =
@@ -374,30 +387,19 @@ export function meadow(scene: T.Scene, env: Atmos) {
    `,
       )
   }
-  forest.onBeforeCompile = (s) => {
-    s.uniforms.exploring = exploring
-    s.uniforms.anchor = anchor
-    s.vertexShader =
-      'uniform vec3 anchor; uniform float exploring;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
-   vec3 transformed=position;
-   vec2 loc=instanceMatrix[3].xz;
-   float fade=smoothstep(19.,43.,distance(loc,anchor.xz))*smoothstep(7.,23.,distance(loc,cameraPosition.xz));
-   float clearing=distance(loc,vec2(clamp(loc.x,0.,79.),-.14*clamp(loc.x,0.,79.)));
-   transformed.y*=fade*mix(1.,smoothstep(15.,26.,clearing),exploring);
-  `,
-      )
-  }
+  const focus = { value: v() }
+  forest.onBeforeCompile = (s) => sightline(s, focus)
   const grass = new Map<string, T.Mesh>(),
     tiles = new Map<string, ReturnType<typeof landscape>>()
   let old = ''
   return (cam: T.Vector3, t: number, castle: T.Vector3, steps: { position: T.Vector3 }[], flight: Flight, active: boolean) => {
     exploring.value = +active
     snow.value = env.snow
+    wet.value = env.rain
     time.value = t
     anchor.value = castle
+    focus.value.copy(castle)
+    focus.value.y += 9
     wash.value = flight.spread * (1 - T.MathUtils.smoothstep(flight.height, 1, 9)) *
       (0.63 + 0.37 * sin(flight.beat))
     steps.forEach(({ position }, i) => {

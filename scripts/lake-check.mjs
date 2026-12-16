@@ -57,7 +57,10 @@ try {
     if (weather) await snap(label, 1, weather)
   await snap('aerial', 1, 0, [184, 58, 130, 0, 0.82])
   await snap('pier', 1, 0, [175, 3, 49, -0.45, 0.16])
-  await snap('boathouse', 1, 0, [186, 1, 36, -0.31, 0.03])
+  await snap('boathouse', 1, 0, [197, 1, 31, .29, .042])
+  await snap('pier-night', 3, 0, [208, 2.5, 50, .44, .14])
+  await snap('boats', 1, 0, [205, -.8, 44, .84, .17])
+  await snap('cape', 1, 0, [206, 2.6, 44, -2.19, .094])
   await snap('near', 1, 0, [194, -0.5, 104, 0.47, 0.09])
   assert.deepEqual(await progress(), parked)
   await p.keyboard.press('h')
@@ -76,10 +79,34 @@ try {
     await p.evaluate(() => window.lab.tick(0.033))
     assert.equal(await p.evaluate(() => window.lab.director.cam.position.x), 201)
     await shot('touch-' + width)
+    for (const [i, name] of ['蓝顶码头', '白石岬'].entries()) {
+      await viewMenu.tap()
+      const item = p.getByRole('button', { name, exact: true })
+      const rect = await item.boundingBox()
+      assert(rect.y >= 0 && rect.x >= 0 && rect.x + rect.width <= width && rect.y + rect.height <= height)
+      await item.tap()
+      await p.evaluate(() => window.lab.tick(.033))
+      assert.equal(await p.evaluate(() => window.lab.director.lakeView), i + 1)
+      await shot('touch-' + (i ? 'cape' : 'pier') + '-' + width)
+    }
   }
   await p.keyboard.press('r')
-  await p.keyboard.press('l')
-  assert.equal(await p.evaluate(() => window.lab.director.mode), 3)
+  await p.setViewportSize({ width: 1280, height: 760 })
+  await p.keyboard.press('h')
+  for (const i of [0, 1, 2, 0]) {
+    await p.keyboard.press('l')
+    const view = await p.evaluate(() => {
+      window.lab.tick(.033)
+      document.getElementById('toast').hidden = true
+      const { director: d, walker: w } = window.lab
+      return [d.mode, d.lakeView, w.moving]
+    })
+    assert.deepEqual(view, [3, i, false])
+    await shot('view-' + i)
+  }
+  assert.deepEqual(await progress(), parked)
+  await p.keyboard.press('r')
+  assert.equal(await p.evaluate(() => window.lab.director.lakeView), -1)
   assert.deepEqual(errors, [])
   console.log('Lake reflection, four times, weather, aerial, dock, touch and independent camera passed')
 } finally {

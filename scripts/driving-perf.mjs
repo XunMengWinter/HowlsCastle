@@ -2,6 +2,7 @@ import { lab } from './browser-lab.mjs'
 import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const soak = process.argv.includes('--soak')
+const high = process.argv.includes('--high')
 const { browser, p, errors } = await lab(!soak)
 try {
   await p.locator('#journey').click()
@@ -48,13 +49,19 @@ try {
   } else {
     await p.keyboard.press('Space')
     await p.waitForFunction(() => window.lab.walker.flight.stage === 'fly')
-    await p.evaluate(() => {
+    await p.evaluate((high) => {
       const { walker: w, director: d, renderer, scene, journey } = window.lab
+      // Keep the low pass below the 65 m grass cull so it actually exercises
+      // ground-cover recycling. The optional high pass uses the normal camera.
+      if (!high) Object.assign(d, { range: 42, tilt: .17 })
       const path = [[189, 5], [245, 69], [208, 165], [134, 192], [42, 180], [-20, 114], [8, 4], [70, 0]]
       let index = 0, laps = 0, distance = 0, frames = 0
       let x = w.position.x, z = w.position.z
       const start = performance.now()
       window.pilot = () => {
+        // Clear the new silo, oak and lintel before crossing the forest.
+        if (w.flight.height < (high ? 44 : 33)) d.keys.add('KeyE')
+        else d.keys.delete('KeyE')
         const [tx, tz] = path[index]
         const dx = tx - w.position.x, dz = tz - w.position.z
         if (Math.hypot(dx, dz) < 15) {
@@ -79,19 +86,20 @@ try {
         tiles: window.chunks.tiles.size, grass: window.chunks.grass.size, children: scene.children.length,
         ...renderer.info.memory, programs: renderer.info.programs.length,
       })
-    })
+    }, high)
     const records = []
     do {
       const row = await p.evaluate(() => window.stats())
       records.push(row)
       console.log(row)
-      writeFileSync('test-results/soak.json', JSON.stringify(records, null, 2))
+      writeFileSync(high ? 'test-results/soak-high.json' : 'test-results/soak.json', JSON.stringify(records, null, 2))
       if (row.seconds >= 900) break
       await p.waitForTimeout(30000)
     } while (true)
     const end = records.at(-1)
     assert(end.areas === 4 && end.laps >= 2)
     const warm = records.filter((r) => r.seconds >= 120)
+    if (!high) assert(warm.every((r) => r.grass > 0), 'low route never culls all grass')
     for (const key of ['tiles', 'grass', 'children', 'textures', 'geometries', 'programs']) {
       const numbers = warm.map((r) => r[key])
       const range = Math.max(...numbers) - Math.min(...numbers)

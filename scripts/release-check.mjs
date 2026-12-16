@@ -95,6 +95,9 @@ try {
   await p.evaluate((route) => {
     const { walker: w, director: d } = window.lab
     window.pilot = () => {
+      // Clear the new silo, oak and lintel before crossing the forest.
+      if (w.flight.height < 44) d.keys.add('KeyE')
+      else d.keys.delete('KeyE')
       const { x, z } = route[0]
       const dx = x - w.position.x, dz = z - w.position.z
       const a = Math.atan2(-dz, dx) - w.heading

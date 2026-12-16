@@ -33,7 +33,7 @@ async function layout(state, selectors) {
   }
 }
 const controls = 'header,aside,#compass,#hide,#stick,#thrust,#radar,#altitude,nav,#unlock,#guidance > :not([hidden]),#discovery'
-const modal = '#book button,#counts,#map-tip,#clue,#postage'
+const modal = '#book button,#counts,#map-tip,#clue,#postage,#card-title,#verse'
 const sizes = [[320,568], [360,640], [390,844], [430,932], [568,320], [667,375], [740,360], [844,390], [932,430], [768,1024], [1024,768]]
 try {
   await tap('journey')
@@ -93,6 +93,72 @@ try {
   await tap('resume')
   await p.waitForTimeout(150)
   assert(await p.evaluate(() => !window.lab.walker.vertical && !window.lab.walker.throttle))
+  await p.evaluate(() => {
+    const { journey, walker } = window.lab
+    journey.data.opened = ['prairie', 'lake', 'forest', 'wheat']
+    // West edge of the 15 m trigger. At the centre the rock's wing
+    // clearance raises a 9 m flight into the valid observation band.
+    walker.reset(206, 68, 0, false, true)
+    Object.assign(walker.flight, { stage: 'fly', height: 9, spread: 1 })
+    journey.mark({ x: 245, z: 65 })
+  })
+  await p.waitForSelector('#condition')
+  for (const [width, height] of sizes) {
+    await p.setViewportSize({ width, height })
+    await p.waitForTimeout(100)
+    await layout('clue-' + width, controls)
+    await tap('map-button')
+    await layout('map-pins-' + width, modal)
+    await tap('moment-lake')
+    assert(await p.locator('#verse').isVisible())
+    await layout('hint-' + width, modal)
+    if ([320, 568, 844].includes(width)) await shot('hint-' + width)
+    await tap('mark-card')
+    assert(await p.locator('#unmark').isVisible())
+    await tap('resume')
+  }
+  await p.evaluate(() => {
+    const { walker, hud, journey } = window.lab
+    if (walker.flight.height !== 9 || journey.data.cards.length) throw Error('unexpected early receipt')
+    walker.flight.height = 21
+    for (let i = 0; i < 41; i++) hud.update(.05)
+  })
+  assert(await p.locator('#receipt').isVisible())
+  for (const [width, height] of sizes) {
+    await p.setViewportSize({ width, height })
+    await p.waitForTimeout(75)
+    await layout('receipt-' + width, controls)
+    if (width === 320) {
+      await p.waitForTimeout(420)
+      await shot('receipt-320')
+    }
+  }
+  await tap('receipt')
+  assert(await p.locator('#print svg').isVisible())
+  await tap('resume')
+  await p.evaluate(() => {
+    const { journey, walker } = window.lab
+    journey.data.cards = [...journey.data.opened]
+    walker.reset(56, 0, 0, false, true)
+  })
+  await tap('map-button')
+  await tap('album-tab')
+  for (const [width, height] of [...sizes, [960, 600]]) {
+    await p.setViewportSize({ width, height })
+    await tap('forest')
+    await layout('seal-' + width, modal)
+    assert(await p.locator('#seal').isVisible())
+    if (await p.locator('#book').evaluate((b) => b.scrollHeight > b.clientHeight + 1)) {
+      collisions.push('scroll required in album ' + width)
+    }
+    if ([320, 390, 568, 844, 960].includes(width)) await shot('seal-' + width)
+    await tap('print')
+    await layout('enlarged-' + width, modal)
+    assert.equal(await p.locator('#print').getAttribute('aria-expanded'), 'true')
+    if ([320, 568, 960].includes(width)) await shot('enlarged-' + width)
+    await tap('print')
+  }
+  await tap('resume')
   // Complete the last collection action and check that the return button
   // is above the dialog fold without scrolling on short displays.
   await p.evaluate(() => {
@@ -100,6 +166,7 @@ try {
     walker.reset(56, 0, 0, false, true)
     journey.data.found = ['village', 'bridge', 'dock', 'cape', 'oak', 'gate', 'barn', 'scarecrow']
     journey.data.opened = ['lake', 'forest', 'wheat']
+    journey.data.cards = []
   })
   await tap('unlock')
   await p.waitForSelector('#souvenir')

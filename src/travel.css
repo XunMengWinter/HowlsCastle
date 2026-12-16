@@ -177,31 +177,6 @@ kbd {
 }
 #locate { right: 12px; }
 #unmark { left: 12px; }
-#album {
-  background: radial-gradient(ellipse at 29% 26%, #fff4cb, #dfbf88);
-  color: #49351b;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7%;
-  text-align: left;
-}
-#postage {
-  width: min(32%, 24vh);
-  background: #fffae6;
-  padding: 11px;
-  border: 3px dashed #d4b880;
-  box-shadow: 3px 5px 12px #673f212e;
-  transform: rotate(-7deg);
-}
-#postage svg { width: 100%; height: auto; display: block; stroke: none; }
-#postage.missing svg { opacity: .18; filter: grayscale(1); }
-#album > div:last-child { width: 42%; }
-#album #stamp { color: #84351e; }
-#album #clue {
-  font: bold 19px/1.9 var(--font);
-  color: #56442a;
-}
 #book #map-tip { color: #deebdf; margin: 9px 0; }
 .book-actions { justify-content: flex-start; font-size: 14px; }
 .book-actions button { padding: 9px 10px; border-radius: 24px; }
@@ -224,10 +199,6 @@ kbd {
   .book-actions button, #book .gold { padding: 11px 10px; }
   #book #map-tip { font-size: 11px; }
   #chart { height: min(102vw, 53dvh); }
-  #album { flex-direction: column; text-align: center; }
-  #album > div:last-child { width: 88%; }
-  #album #clue { font-size: 16px; margin-top: 10px; }
-  #postage { width: min(42%, 21vh); }
 }
 @media (pointer: coarse) {
   #unlock kbd { display: none; }
@@ -238,12 +209,13 @@ kbd {
     left: var(--edge);
     top: max(83px, calc(env(safe-area-inset-top) + 62px));
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
     gap: 6px;
     width: calc(100vw - 144px);
   }
   #guidance, #discovery { position: static; translate: none; }
-  #discovery { padding: 7px 10px; max-width: 100%; }
+  #discovery { padding: 7px 10px; max-width: 100%; min-width: 0; }
   #radar, #unlock { position: fixed; }
   #radar { width: 98px; top: max(76px, calc(env(safe-area-inset-top) + 52px)); }
   .exploring #altitude { top: max(190px, calc(env(safe-area-inset-top) + 169px)); font-size: 11px; }
@@ -264,16 +236,9 @@ kbd {
   #chart, #album { height: calc(97dvh - 132px); min-height: 160px; margin-top: 6px; }
   #book #map-tip { font-size: 11px; margin: 3px 0; }
   .book-actions button, #book .gold { padding: 8px 14px; }
-  #album { flex-direction: row; }
-  #album > div:last-child { width: 45%; }
-  #postage { width: 31vh; }
 }
 @media (prefers-reduced-motion: reduce) {
   #discovery, #region { animation: none; }
-}
-#album {
-  padding-top: 54px;
-  overflow: auto;
 }
 #stamp-list {
   position: absolute;
@@ -322,11 +287,7 @@ kbd {
 }
 #collection svg:nth-child(even) { transform: rotate(5deg); }
 @media (max-width: 770px), (max-height: 540px) {
-  #album { padding-top: 38px; }
   #stamp-list button { font-size: 12px; padding: 9px 0; }
-  #stamp { font-size: 18px; }
-  #album #clue { font-size: 14px; line-height: 1.6; margin-top: 6px; }
-  #postage { width: min(38%, 17vh); }
   #collection svg { padding: 2px; }
 }
 @media (max-height: 540px) {
@@ -344,4 +305,150 @@ kbd {
   #stick { width: 88px; height: 88px; }
   #thrust { gap: 4px; }
   #thrust button { width: 42px; height: 42px; }
+}
+
+/* Time-of-day pins point to the public landmark, including on old charts. */
+#moments button {
+  bottom: auto;
+  translate: -50% -50%;
+  width: 31px;
+  height: 31px;
+  padding: 5px;
+  background: #223e48;
+  color: #ffe9a7;
+  border: 1.5px solid #ffefb5;
+  box-shadow: 0 2px 7px #17373288;
+}
+#moments button.collected { background: #944e2f; }
+#moments button:hover { background: #3e7070; }
+#moments svg { width: 18px; height: 18px; }
+#receipt { color: var(--gold); font: inherit; max-width: 100%; white-space: normal; text-wrap: balance; }
+#guidance #condition { color: #ffedb8; }
+#album {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  grid-template-rows: auto 1fr;
+  background: radial-gradient(ellipse at 35% 20%, #fff5d4, #e3c28d);
+  color: #53371e;
+  height: clamp(336px, 54dvh, 500px);
+}
+#stamp-list { position: static; grid-column: 1 / -1; }
+#stamp-page, #card-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 14px 20px;
+  gap: 12px;
+  min-height: 0;
+}
+#stamp-page {
+  border-right: 1px dashed #99643977;
+  background: linear-gradient(90deg, transparent 93%, #75442410);
+}
+#postage {
+  width: min(56%, 16dvh);
+  padding: 6px;
+  background: #fff9de;
+  border: 2px dashed #c7a66a;
+  transform: rotate(-6deg);
+  box-shadow: 2px 3px 8px #61371133;
+}
+#postage svg, #print:not(.empty) svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  stroke: none;
+  stroke-width: 1;
+}
+#postage.missing svg { opacity: .18; filter: grayscale(1); }
+#stamp, #card-title { color: #86381f; font: bold 18px/1.35 var(--font); letter-spacing: .05em; margin: 0; }
+#clue, #verse { font: 600 14px/1.55 var(--font); margin: 6px auto 0; color: #584125; text-wrap: pretty; }
+#card-page { position: relative; gap: 9px; }
+#print {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: min(86%, 31dvh);
+  aspect-ratio: 16 / 9;
+  background: #fffaea;
+  padding: 6px;
+  box-shadow: 1px 3px 9px #603e2333;
+  rotate: 2deg;
+}
+#print.empty {
+  background: #fff5d968;
+  border: 1.5px dashed #af885a;
+  color: #9e6137;
+  box-shadow: none;
+}
+#print.empty svg { width: 33%; height: auto; opacity: .8; }
+#print.empty:empty::before { content: '✉'; font-size: 30px; color: #916734; }
+#mark-card {
+  margin-top: 7px;
+  font-size: 13px;
+  border-bottom: 1px solid;
+  color: #27504a;
+  padding: 4px 6px;
+}
+#book #mark-card:hover { color: #fffbeb; }
+#seal {
+  position: absolute;
+  top: 8%;
+  right: 8%;
+  padding: 5px;
+  border: 3px double;
+  border-radius: 7px;
+  rotate: -12deg;
+  letter-spacing: .09em;
+  font: bold 18px/1.08 var(--font);
+  color: #a92a17;
+  background: #ffefd1e6;
+  box-shadow: 0 0 0 2px #ffefd1;
+}
+@media (max-width: 770px) {
+  #counts { font-size: 11px; letter-spacing: 0; margin: 8px 0; }
+  #album { grid-template-columns: 1fr; grid-template-rows: auto 34% 1fr; height: clamp(333px, 56dvh, 500px); }
+  #stamp-page, #card-page { gap: 8px; padding: 8px 12px; }
+  #stamp-page { flex-direction: row; border-right: none; border-bottom: 1px dashed #99643977; text-align: left; gap: 16px; }
+  #postage { width: clamp(49px, 9dvh, 88px); padding: 3px; flex-shrink: 0; }
+  #stamp, #card-title { font-size: 15px; }
+  #clue, #verse { font-size: 13px; line-height: 1.45; margin-top: 4px; }
+  #print { width: min(55%, 18dvh); padding: 4px; }
+  #mark-card { font-size: 12px; margin-top: 3px; padding: 4px; }
+  #seal { font-size: 13px; }
+}
+@media (max-height: 540px) {
+  #counts { font-size: 11px; letter-spacing: 0; margin: 7px 0; }
+  #album { grid-template-columns: 36% 1fr; grid-template-rows: auto 1fr; height: calc(97dvh - 132px); }
+  #stamp-page, #card-page { padding: 6px 10px; gap: 7px; }
+  #stamp-page { flex-direction: column; border: none; border-right: 1px dashed #99643977; text-align: center; }
+  #card-page { flex-direction: row; text-align: left; gap: 10px; }
+  #postage { width: 15dvh; padding: 3px; }
+  #print { width: 39%; padding: 3px; flex-shrink: 0; }
+  #stamp, #card-title { font-size: 14px; }
+  #clue, #verse { font-size: 12px; line-height: 1.4; margin-top: 3px; }
+  #mark-card { font-size: 12px; margin-top: 2px; }
+  #seal { font-size: 12px; left: 4%; right: auto; }
+}
+@media (max-height: 350px) {
+  #stamp-page, #card-page { padding: 4px 7px; gap: 5px; }
+  #postage { width: 13dvh; }
+  #clue, #verse { font-size: 11px; }
+}
+#book #print:hover { background: #fff9e4; }
+#book #print:not(:disabled) { cursor: zoom-in; }
+#book #print:disabled { cursor: default; }
+#album.enlarged #stamp-page { display: none; }
+#album.enlarged #card-page { grid-column: 1 / -1; flex-direction: row; gap: 4%; }
+#album.enlarged #print { width: min(60%, 67dvh); flex: none; rotate: -.8deg; cursor: zoom-out; }
+#album.enlarged #seal { top: 4%; right: 4%; pointer-events: none; }
+@media (max-width: 770px) and (min-height: 541px) {
+  #album.enlarged { grid-template-rows: auto 1fr; }
+  #album.enlarged #card-page { flex-direction: column; }
+  #album.enlarged #print { width: min(95%, 44dvh); }
+}
+@media (max-height: 540px) {
+  #album.enlarged #print { width: min(55%, 67dvh); }
+  #album.enlarged #seal { left: 3%; right: auto; }
 }

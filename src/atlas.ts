@@ -1,6 +1,7 @@
+import { vicinity } from './revisit'
 import type { Journey } from './journey'
 import { area, grid, inside, tile, field, woodland, shore, loop, regions, sites, nearestSite,
-  siteIds, type Point, type Site } from './world'
+  siteIds, regionIds, type Point, type Site } from './world'
 import { clamp, ground, noise, random, tau } from './math'
 import type { Walker } from './walk'
 
@@ -172,6 +173,19 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
       c.fillText(symbols[id], 0, 4)
       c.restore()
       if (!small && found) label(site.name, x, z + (k < 1 ? 22 : 26))
+    }
+    if (!small) {
+      for (const id of regionIds) {
+        const pin = document.getElementById('moment-' + id)!
+        const site = vicinity(id)
+        const x = X(site.x) + width / 2 + (id === 'wheat' || id === 'prairie' ? -15 : 15)
+        const y = Z(site.z) + height / 2 - 22
+        const controls = y > height - 65 && (x > width - 127 || (j.data.target && x < 110))
+        pin.hidden = !j.data.opened.includes(id) || x < 16 || x > width - 16 || y < 16 || y > height - 16 || !!controls
+        pin.classList.toggle('collected', j.data.cards.includes(id))
+        pin.style.left = x + 'px'
+        pin.style.top = y + 'px'
+      }
     }
     const target = !inside(w.position) ? sites[nearestSite(w.position)] : j.data.target
     if (target) {

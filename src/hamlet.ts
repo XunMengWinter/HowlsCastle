@@ -1,8 +1,9 @@
+import { cards } from './revisit'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Journey } from './journey'
 import type { Buildings } from './buildings'
-import { axle, farmAt, millHeight, rotorSize, stoneHeight, timberHeight, village, type Farm } from './village'
+import { axle, farmAt, millHeight, rotorAngle, rotorSize, stoneHeight, timberHeight, village, type Farm } from './village'
 import { boxes, distance, regionIds, inside, type Point } from './world'
 import { ground } from './math'
 
@@ -130,24 +131,31 @@ export function hamlets(scene: T.Scene, journey: Journey, buildings: Buildings) 
   const posts = new T.Mesh(markers, paint)
   posts.position.copy(special.farm.position).negate()
   special.farm.add(posts)
-  const treasures = regionIds.map((id) => {
-    const treasure = wayside(boxes[id])
+  const treasures = ([...regionIds, 'night'] as const).map((id) => {
+    const point = id === 'night' ? cards.forest : boxes[id]
+    const treasure = wayside(point)
+    if (id === 'night') {
+      treasure.group.name = 'NightChest'
+      treasure.group.rotation.y = -1.03
+      treasure.brass.color.setHex(0x96fff7)
+      treasure.brass.emissive.setHex(0x178c8a)
+    }
     scene.add(treasure.group)
-    return { ...treasure, id }
+    return { ...treasure, id, point }
   })
   return (p: T.Vector3, t: number, night: number, castle: T.Vector3, dt: number) => {
     special.farm.visible = journey.active
-    special.rotor.rotation.z = 0.4 + t * 0.54 + 0.14 * Math.sin(0.81 * t)
+    special.rotor.rotation.z = rotorAngle(t)
     for (const treasure of treasures) {
-      const { group, id } = treasure
-      group.visible = journey.active && distance(p, boxes[id]) < 225
+      const { group, id, point } = treasure
+      group.visible = journey.active && (id !== 'night' || journey.nightBox) && distance(p, point) < 225
       if (!group.visible) continue
       const { lid, sparks, bell, brass } = treasure
-      const opened = journey.data.opened.includes(id)
-      const near = !opened && distance(castle, boxes[id]) <= 30
+      const opened = id === 'night' ? journey.data.cards.includes('forest') : journey.data.opened.includes(id)
+      const near = !opened && distance(castle, point) <= 30
       bell.rotation.z = Math.sin(t * 3) * (near ? 0.36 : 0.08)
       lid.rotation.x = T.MathUtils.damp(lid.rotation.x, opened ? -1.94 : 0, 6, dt)
-      brass.emissiveIntensity = near ? 2.3 + Math.sin(4 * t) : 0.32
+      brass.emissiveIntensity = near ? 2.3 + Math.sin(4 * t) : opened ? .32 : .38 + night * .83
       sparks.visible = near
       sparks.children.forEach((s, i) => {
         const k = (i / 14 + t * 0.41) % 1

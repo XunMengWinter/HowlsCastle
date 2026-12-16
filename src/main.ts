@@ -48,7 +48,7 @@ async function main() {
   scene.add(hull)
   const journey = new Journey()
   const farms = hamlets(scene, journey, buildings)
-  const regions = regionsScene(scene, buildings, env)
+  const regions = regionsScene(scene, buildings, env, journey)
   const fx = effects(scene, hull, env),
     sound = new Soundscape(),
     director = new Director(cam, walker, renderer.domElement, hull)
@@ -58,9 +58,12 @@ async function main() {
     land = meadow(scene, env)
   let t = 0,
     prev = 0
+  document.addEventListener('visibilitychange', () => {
+    prev = performance.now()
+  })
   function frame(ms: number) {
     const delta = (ms - prev) / 1000,
-      dt = Math.min(delta, 0.067)
+      dt = Math.max(0, Math.min(delta, 0.067))
     prev = ms
     // A resize clears the drawing buffer, even when the map has paused movement.
     if (hud.paused) {

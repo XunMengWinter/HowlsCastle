@@ -39,7 +39,7 @@ export async function lab(fixed = false, options = {}) {
       contentType: file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html',
       body: item.type === 'chunk' ? item.code : item.source,
     })
-    if (['hull.glb', 'village.glb', 'enamel.webp', 'enamel-8k.webp', 'clouds.jpg', 'alpine.jpg'].includes(file)) {
+    if (['hull.glb', 'village.glb', 'lake.glb', 'enamel.webp', 'enamel-8k.webp', 'clouds.jpg', 'alpine.jpg'].includes(file)) {
       return route.fulfill({ path: resolve('public', file) })
     }
     return route.abort()

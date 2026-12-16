@@ -21,7 +21,7 @@ try {
   await p.goto(url)
   await p.waitForSelector('[data-ready]')
   await p.waitForTimeout(650)
-  for (const asset of ['clouds.jpg', 'alpine.jpg', 'hull.glb', 'village.glb', 'enamel.webp']) assert.equal(count(asset), 1)
+  for (const asset of ['clouds.jpg', 'alpine.jpg', 'hull.glb', 'village.glb', 'lake.glb', 'enamel.webp']) assert.equal(count(asset), 1)
   assert.equal(count('enamel-8k.webp'), 0)
   const capable = await p.evaluate(() => {
     const gl = document.querySelector('body > canvas').getContext('webgl2')
@@ -40,6 +40,14 @@ try {
   assert.equal(count('enamel-8k.webp'), +capable)
   await p.locator('#journey').click()
   await p.waitForTimeout(1250)
+  for (const name of ['lake', 'harbour', 'headland']) {
+    await p.keyboard.press('l')
+    await p.waitForTimeout(350)
+    await shot(name)
+  }
+  await p.keyboard.press('r')
+  assert.equal(count('lake.glb'), 1)
+  assert.equal(count('enamel-8k.webp'), +capable)
   await p.keyboard.press('m')
   const world = p.locator('#world')
   await world.click()

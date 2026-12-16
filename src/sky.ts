@@ -113,6 +113,7 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
   dome.renderOrder = -5
   scene.add(dome)
   const peaks = new T.Group()
+  const ridges: T.MeshLambertMaterial[] = []
   scene.add(peaks)
   for (let layer = 0; layer < 2; layer++) {
     const n = 1430,
@@ -145,11 +146,29 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     geo.computeVertexNormals()
-    const mesh = new T.Mesh(
-      geo,
-      new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true, fog: false }),
-    )
-    peaks.add(mesh)
+    // A complete 360° ring always intersects both cameras. Keep the same
+    // normals and vertices but cull the sectors behind each view independently.
+    const material = new T.MeshLambertMaterial({
+      side: T.DoubleSide, vertexColors: true, fog: false, transparent: true, forceSinglePass: true,
+    })
+    ridges.push(material)
+    const sectors = 13, span = n / sectors
+    const point = v()
+    for (let start = 0; start < n; start += span) {
+      const arc = new T.BufferGeometry(), indices = new Uint32Array(span * m * 6)
+      const bounds = new T.Box3()
+      for (let row = 0; row <= m; row++) {
+        const first = (row * n + start) * 6
+        if (row < m) indices.set(geo.index!.array.subarray(first, first + span * 6), row * span * 6)
+        for (let col = start; col <= start + span; col++) {
+          bounds.expandByPoint(point.fromBufferAttribute(pos, row * (n + 1) + col))
+        }
+      }
+      for (const key of ['position', 'normal', 'color']) arc.setAttribute(key, geo.getAttribute(key))
+      arc.setIndex(new T.BufferAttribute(indices, 1))
+      arc.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
+      peaks.add(new T.Mesh(arc, material))
+    }
   }
   const palettes = [
     [0xffdcb8, 0xfff0df, 0xd0baca, 0xffead4, 1.57, 1.62, 0.009],
@@ -194,12 +213,10 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     u.snow.value = snow
     u.horizon.value.copy(fog.color).convertLinearToSRGB()
     fog.density = lerp(fog.density, pal[6] + .003 * u.lake.value + mist * 0.01 + rain * 0.0065 + snow * 0.008, k)
-    peaks.children.forEach((obj, i) => {
-      const mat = (obj as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>).material
+    peaks.visible = u.lake.value < 1
+    ridges.forEach((mat, i) => {
       mat.color.setScalar(0.65 - 0.22 * night)
       mat.emissive.copy(fog.color).multiplyScalar((i ? 0.31 : 0.405) + snow * 0.4)
-      mat.transparent = true
-      obj.visible = u.lake.value < 1
       mat.opacity = (1 - u.lake.value) * (i ? 0.81 : 0.82) * Math.max(0, 1 - 0.96 * mist - 0.8 * rain - 0.32 * dawn - 0.66 * snow)
     })
   }

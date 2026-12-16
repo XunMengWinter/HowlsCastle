@@ -33,9 +33,12 @@
           <div id="region" hidden>风车草原</div>
           <div id="course" hidden></div>
           <div id="bells" hidden></div>
+          <div id="condition" hidden></div>
           <small id="volatile" hidden>本次旅行仅在当前页面保留</small>
         </div>
-        <div id="discovery" role="status" hidden></div>
+        <div id="discovery" role="status" hidden>
+          <span id="announcement"></span><button id="receipt" hidden></button>
+        </div>
         <button id="unlock" aria-label="开启" hidden>开启 <kbd>B</kbd></button>
       </div>
       <aside>
@@ -95,12 +98,16 @@
         <dd>C / R</dd>
         <dt>探索之旅 · 世界地图</dt>
         <dd>M</dd>
+        <dt>远眺湖面 · 码头 · 白石岬</dt>
+        <dd>L</dd>
         <dt>落地靠近木箱后开启</dt>
         <dd>B</dd>
         <dt>声音 · 全屏 · 隐藏界面</dt>
         <dd>V / F / H</dd>
       </dl>
-      <p>默认自动行走。按 W / S 或推摇杆切换手动驾驶，松开后停步或悬停。飞行时用 E / Q 或右侧箭头升降。沿小径过石桥，飞过水面请到岸边降落。自由探索时只控制镜头，用 WASD 或方向键移动。探索中可按 L 或从视角菜单选「花湖远眺」，暂停巡航并移到湖边观景，按 R 或点罗盘返回。</p>
+      <p>默认自动行走。按 W / S 或推摇杆切换手动驾驶，松开后停步或悬停。飞行时用 E / Q 或右侧箭头升降。沿小径过石桥，飞过水面请到岸边降落。自由探索时只控制镜头，用 WASD 或方向键移动。</p>
+      <p>探索中按 L 依次查看花湖远眺、蓝顶码头和白石岬，也可在视角菜单里直接选择。观景会暂停巡航，按 R 或点罗盘返回城堡。</p>
+      <p>收下各区邮票后，按 M 翻阅旅行邮册。点地图上的时段图标也能查看重访线索。切换到对应时段，停步、悬停或打开夜间木箱，就能收录明信片。四张集齐后，邮册会盖上「四时留影」纪念章。</p>
       <p class="credit">
         更多 AI 编程实战与互动作品 ·
         <a href="https://aicoding101.app" target="_blank" rel="noopener noreferrer">aicoding101.app</a>
@@ -121,31 +128,43 @@
         <div id="counts"></div>
         <div id="chart">
           <canvas id="world" aria-label="四区地图，点击标记目的地"></canvas>
+          <div id="moments"></div>
           <div class="north">N<br/>✧</div>
           <button id="locate">◎ 定位城堡</button>
           <button id="unmark" hidden>取消标记</button>
         </div>
         <div id="album" hidden>
           <div id="stamp-list"></div>
-          <div id="postage">
-            <svg viewBox="0 0 180 205" role="img" aria-label="风车邮票">
-              <rect width="180" height="205" fill="#8fc9d8"/>
-              <circle cx="130" cy="45" r="25" fill="#fff3b6"/>
-              <path d="M0 68Q21 45 46 62T97 65L0 77M86 42Q97 30 112 39L168 44Z" fill="#fffbe7"/>
-              <path d="M0 130Q45 101 112 122T180 100V205H0" fill="#638e70"/>
-              <path d="M0 146Q113 107 180 151V205H0" fill="#a6b85d"/>
-              <path d="M58 144L72 77H107L120 144Z" fill="#fff0ca"/>
-              <path d="M63 79L90 45L115 79M80 144V128Q90 115 100 128V144" fill="#ad5038"/>
-              <g transform="translate(90 82) rotate(32)" fill="#fff9dd" stroke="#68432c" stroke-width="2.5">
-                <path d="M0 0V-66H13V-20H0M0 0H66V13H20V0M0 0V66H-13V20H0M0 0H-66V-13H-20V0"/>
-                <circle r="6" fill="#bc6233"/>
-              </g>
-              <path d="M0 152Q84 128 180 148V205H0" fill="#407264"/>
-              <path d="M16 154l3 3m8-9 2 2m17 4 2 2m59-6 2 2m37 6 2 2m12-7 2 2" stroke="#ffe997" stroke-width="4"/>
-              <text x="90" y="188" fill="#fff3d4" text-anchor="middle" font-size="19" letter-spacing="4">风车草原</text>
-            </svg>
+          <div id="stamp-page">
+            <div id="postage">
+              <svg viewBox="0 0 180 205" role="img" aria-label="风车邮票">
+                <rect width="180" height="205" fill="#8fc9d8"/>
+                <circle cx="130" cy="45" r="25" fill="#fff3b6"/>
+                <path d="M0 68Q21 45 46 62T97 65L0 77M86 42Q97 30 112 39L168 44Z" fill="#fffbe7"/>
+                <path d="M0 130Q45 101 112 122T180 100V205H0" fill="#638e70"/>
+                <path d="M0 146Q113 107 180 151V205H0" fill="#a6b85d"/>
+                <path d="M58 144L72 77H107L120 144Z" fill="#fff0ca"/>
+                <path d="M63 79L90 45L115 79M80 144V128Q90 115 100 128V144" fill="#ad5038"/>
+                <g transform="translate(90 82) rotate(32)" fill="#fff9dd" stroke="#68432c" stroke-width="2.5">
+                  <path d="M0 0V-66H13V-20H0M0 0H66V13H20V0M0 0V66H-13V20H0M0 0H-66V-13H-20V0"/>
+                  <circle r="6" fill="#bc6233"/>
+                </g>
+                <path d="M0 152Q84 128 180 148V205H0" fill="#407264"/>
+                <path d="M16 154l3 3m8-9 2 2m17 4 2 2m59-6 2 2m37 6 2 2m12-7 2 2" stroke="#ffe997" stroke-width="4"/>
+                <text x="90" y="188" fill="#fff3d4" text-anchor="middle" font-size="19" letter-spacing="4">风车草原</text>
+              </svg>
+            </div>
+            <div><h2 id="stamp"></h2><p id="clue"></p></div>
           </div>
-          <div><h2 id="stamp"></h2><p id="clue"></p></div>
+          <div id="card-page">
+            <button id="print" disabled aria-expanded="false"></button>
+            <div id="card-text">
+              <h3 id="card-title"></h3>
+              <p id="verse"></p>
+              <button id="mark-card" hidden></button>
+            </div>
+            <div id="seal" hidden aria-label="四时留影纪念章">四时<br/>留影</div>
+          </div>
         </div>
         <div id="souvenir" hidden>
           <h2>四季旅人</h2>

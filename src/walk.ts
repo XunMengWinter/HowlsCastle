@@ -15,6 +15,10 @@ export class Walker {
   // Keep drive demand separate from the projected stride. Feeding the shorter
   // tangent back into the motor every frame would stop sliding at high FPS.
   private motor = 0
+  private pace = 5.9 / 3.15
+  get horizontalSpeed() {
+    return Math.abs(this.flight.airborne ? this.flight.velocity : this.speed * this.pace)
+  }
   private pauseCruise(blocked: boolean) {
     if (blocked && this.moving && !this.throttle) {
       this.moving = false
@@ -124,7 +128,8 @@ export class Walker {
       }
       return
     }
-    const u = dt * 5.9 / (stride * (boost ? 2.15 : 3.15))
+    this.pace = 5.9 / (boost ? 2.15 : 3.15)
+    const u = dt * this.pace / stride
     // Shorten the stride in tight turns so the outside leg stays within reach.
     const strideScale = 1 - 0.16 * this.turn ** 2
     if (f.stage !== 'ground' || this.motor * drive <= 0) this.motor = this.speed

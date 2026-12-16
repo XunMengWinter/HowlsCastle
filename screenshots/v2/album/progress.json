@@ -1,0 +1,96 @@
+[
+  {
+    "id": "prairie",
+    "cards": [
+      "prairie"
+    ],
+    "opened": [
+      "prairie"
+    ],
+    "found": [
+      "village"
+    ],
+    "safe": {
+      "x": 100.94213634422975,
+      "z": -3.8441500412977656,
+      "heading": 0.13555771094342273
+    }
+  },
+  {
+    "id": "lake",
+    "cards": [
+      "prairie",
+      "lake"
+    ],
+    "opened": [
+      "prairie",
+      "lake"
+    ],
+    "found": [
+      "village",
+      "bridge",
+      "dock",
+      "cape"
+    ],
+    "safe": {
+      "x": 258.0631524318574,
+      "z": 83.05781418554416,
+      "heading": -0.9257218603733046
+    }
+  },
+  {
+    "id": "forest",
+    "cards": [
+      "prairie",
+      "lake",
+      "forest"
+    ],
+    "opened": [
+      "prairie",
+      "lake",
+      "forest"
+    ],
+    "found": [
+      "village",
+      "bridge",
+      "dock",
+      "cape",
+      "oak"
+    ],
+    "safe": {
+      "x": 206.31377224039917,
+      "z": 193.3542470400409,
+      "heading": -0.777760931171688
+    }
+  },
+  {
+    "id": "wheat",
+    "cards": [
+      "prairie",
+      "lake",
+      "forest",
+      "wheat"
+    ],
+    "opened": [
+      "prairie",
+      "lake",
+      "forest",
+      "wheat"
+    ],
+    "found": [
+      "village",
+      "bridge",
+      "dock",
+      "cape",
+      "oak",
+      "gate",
+      "barn",
+      "scarecrow"
+    ],
+    "safe": {
+      "x": -30.478862933268765,
+      "z": 114.76089652234784,
+      "heading": -4.072478139300429
+    }
+  }
+]

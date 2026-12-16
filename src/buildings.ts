@@ -2,25 +2,30 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
-type Part = 'Mill' | 'Sails' | 'StoneHouse' | 'TimberHouse' | 'Bridge'
+const village = ['Mill', 'Sails', 'StoneHouse', 'TimberHouse', 'Bridge'] as const
+const lake = ['Boathouse', 'Pier', 'Sailboat', 'Rowboat', 'Headland', 'Ledge'] as const
+type Part = typeof village[number] | typeof lake[number]
 export type Buildings = Awaited<ReturnType<typeof loadBuildings>>
 
 // All instances share one set of geometries and maps, including recycled farms.
 export async function loadBuildings(renderer: T.WebGLRenderer) {
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/village.glb')
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const [town, shore] = await Promise.all([loader.loadAsync('/village.glb'), loader.loadAsync('/lake.glb')])
   const night = { value: 0 }
   const parts = new Map<Part, T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>>()
-  for (const key of ['Mill', 'Sails', 'StoneHouse', 'TimberHouse', 'Bridge'] as const) {
-    const mesh = scene.getObjectByName(key)
+  for (const key of [...village, ...lake]) {
+    const mesh = town.scene.getObjectByName(key) ?? shore.scene.getObjectByName(key)
     if (!(mesh instanceof T.Mesh) || !(mesh.material instanceof T.MeshStandardMaterial) || !mesh.material.map) {
-      throw Error('村庄资源缺失 ' + key)
+      throw Error('场景模型缺失 ' + key)
     }
     parts.set(key, mesh)
     const mat = mesh.material
     mesh.material.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
-    if (key === 'Sails' || key === 'Bridge') continue
+    if (key !== 'Mill' && key !== 'StoneHouse' && key !== 'TimberHouse' && key !== 'Boathouse') continue
     // Local pane bounds measured in each Tripo mesh, before placement.
     const windows = {
+      Boathouse: `(abs(p.z)>.39 && length(p.xy-vec2(0.,.582))<.055)
+        || (p.x>.30 && abs(p.z-.145)<.083 && abs(p.y-.244)<.066)`,
       Mill: `(abs(p.y-.346)<.031 && min(abs(p.x), abs(p.z))<.024)
         || (abs(p.y-.706)<.022 && abs(p.x)<.017 && p.z>.15)`,
       StoneHouse: `(abs(p.y-.27)<.066 && ((p.z>.3 && abs(p.x+.187)<.058)
@@ -65,26 +70,6 @@ export async function loadBuildings(renderer: T.WebGLRenderer) {
   }
   return {
     night,
-    // Reuse the cottage and its window mask on the pier. Only the boathouse
-    // material receives the blue glaze. Village instances keep their red clay.
-    boathouse() {
-      const house = parts.get('StoneHouse')!.clone()
-      const clay = house.material
-      house.material = clay.clone()
-      house.material.customProgramCacheKey = () => 'Boathouse'
-      house.material.onBeforeCompile = (s, r) => {
-        clay.onBeforeCompile(s, r)
-        s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `
-          #include <color_fragment>
-          vec3 tile = diffuseColor.rgb;
-          float ridge = panePosition.y + 1.13 * abs(panePosition.x);
-          if (panePosition.y > .425 && ridge > .89 && tile.r > 1.8 * tile.g && tile.b < .19) {
-            diffuseColor.rgb = vec3(.047,.27,.65) * (tile.r + tile.g * .72);
-          }
-        `)
-      }
-      return house
-    },
     create(name: Part) {
       return parts.get(name)!.clone()
     },

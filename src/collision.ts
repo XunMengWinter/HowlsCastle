@@ -1,5 +1,6 @@
 import { clamp, cos, ground, sin } from './math.ts'
-import { solidsAt, type Solid } from './village.ts'
+import { solidsAt } from './village.ts'
+import type { Solid } from './landmarks.ts'
 import { regionAt, safeGround, type Point } from './world.ts'
 
 // Sweep the full turn, including the rear wing tips. The radius is independent
@@ -16,14 +17,20 @@ function surface(p: Point, s: Solid) {
   return { gap: d - s.radius, nx: (x * c + z * a) / (d || 1), nz: (z * c - x * a) / (d || 1) }
 }
 
+// Upper envelope measured with the chimney, body sway and wing stroke.
+const height = 19.2
+function belowLintel(p: Point, s: Solid) {
+  return s.bottom !== undefined && ground(p.x, p.z) + height < s.bottom
+}
+
 export function room(p: Point, radius = walkingRadius) {
-  return solidsAt(p).every((s) => surface(p, s).gap >= radius)
+  return solidsAt(p).every((s) => (radius === walkingRadius && belowLintel(p, s)) || surface(p, s).gap >= radius)
 }
 
 export function relocate(p: Point) {
-  if (room(p)) return p
+  if (safeGround(p) && room(p)) return p
   const region = regionAt(p)
-  for (let r = 1; r <= 48; r++) {
+  for (let r = 1; r <= 64; r++) {
     const samples = Math.ceil(2 * Math.PI * r)
     for (let i = 0; i < samples; i++) {
       const angle = i * 2 * Math.PI / samples
@@ -44,7 +51,7 @@ export function constrain(p: Point, dx: number, dz: number, dt: number, altitude
   let blocked = false
   const contacts = []
   for (const s of parts) {
-    if (floor >= s.top + underside - 1e-6) continue
+    if ((!flying && belowLintel(p, s)) || floor >= s.top + underside - 1e-6) continue
     const { gap, nx, nz } = surface(p, s)
     const free = gap - radius
     if (free > 12) continue

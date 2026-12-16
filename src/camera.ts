@@ -3,6 +3,7 @@ import { v, cos, sin, ground, clamp } from './math'
 import type { Walker } from './walk'
 export class Director {
   mode = 0
+  lakeView = -1
   az = 0.89
   tilt = -0.085
   range = 36
@@ -106,6 +107,7 @@ export class Director {
       this.stick.set(0, 0)
     }
     this.mode = i
+    this.lakeView = -1
     this.release()
     this.from.copy(this.cam.position)
     this.oldTarget.copy(this.target)
@@ -122,10 +124,31 @@ export class Director {
       this.level = [8.12, 1.94, 8.12, 0, 8.8][i]
     }
   }
-  lookAcrossLake() {
-    this.free.set(201, -1.35, 96)
-    this.az = this.cam.aspect < 1 ? 0.94 : 0.832
-    this.tilt = 0.098
+  lookAcrossLake(index = 0) {
+    this.lakeView = index
+    const portrait = this.cam.aspect < 1
+    if (index === 0) {
+      this.free.set(201, -1.35, 96)
+      this.az = portrait ? .94 : .832
+      this.tilt = .098
+    } else {
+      // Back away on narrow screens so the bow and the eaves stay in frame.
+      const pier = index === 1
+      const focus = pier ? v(193, -.42, 22) : v(234, -.27, 62)
+      this.free.copy(pier ? v(175, 3, 49) : v(206, 2.6, 44))
+      if (portrait && pier) {
+        const back = clamp(31 / this.cam.aspect, 43, 80)
+        this.free.set(focus.x - back * .22, 2 + back * .077, focus.z + back)
+      } else if (portrait) this.free.lerp(focus, -.61)
+      else if (innerHeight <= 540) {
+        // Leave the lower part of a short landscape screen for the controls.
+        this.free.lerp(focus, -.2)
+        focus.y -= 2.8
+      }
+      const delta = this.free.clone().sub(focus)
+      this.az = Math.atan2(delta.x, delta.z)
+      this.tilt = Math.atan2(delta.y, Math.hypot(delta.x, delta.z))
+    }
     this.blend = 0
   }
   down(...keys: string[]) {

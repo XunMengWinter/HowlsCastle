@@ -1,3 +1,6 @@
+import { waterline } from './landmarks'
+import { cards, watchSeconds } from './revisit'
+import type { Journey } from './journey'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { shore, streamBed, waterY } from './world'
@@ -6,7 +9,7 @@ import type { Atmos } from './sky'
 
 // The virtual camera sees the same peaks, clouds, trees and moving castle.
 // Skip the dense, subpixel meadow blades (layer 1) and reuse existing shadows.
-export function lake(parent: T.Group, env: Atmos) {
+export function lake(parent: T.Group, env: Atmos, journey: Journey) {
   const geo = new T.PlaneGeometry(136, 180, 136, 180)
   const p = geo.attributes.position
   const bank = new Float32Array(p.count)
@@ -39,6 +42,9 @@ export function lake(parent: T.Group, env: Atmos) {
         twilight: { value: 0 },
         rain: { value: 0 },
         night: { value: 0 },
+        gleam: { value: 0 },
+        watch: { value: 0 },
+        cape: { value: new T.Vector2(cards.lake.x, cards.lake.z) },
         strength: { value: 0 },
         veil: { value: 0 },
         skyTint: { value: new T.Color() },
@@ -58,6 +64,8 @@ export function lake(parent: T.Group, env: Atmos) {
       fragmentShader: `
         uniform sampler2D tDiffuse;
         uniform float clock, rain, night, twilight, strength, veil;
+        uniform float gleam, watch;
+        uniform vec2 cape;
         uniform vec3 skyTint;
         varying vec4 projected;
         varying vec3 world;
@@ -96,6 +104,17 @@ export function lake(parent: T.Group, env: Atmos) {
           col*=.63+.37*smoothstep(0.,.48,depth);
           float spark=smoothstep(.91,.99,wave)*smoothstep(.6,1.35,wind);
           col+=vec3(.42,.51,.52)*spark*(1.-night)*(.32+stream);
+          float foam=1.-smoothstep(.01,.18,abs(depth-.37-.11*wind));
+          col+=vec3(.26,.38,.36)*foam*smoothstep(.37,.97,wave)*(.88-.68*night);
+          if(gleam>.01){
+            vec2 delta=q-cape;
+            float arc=abs(delta.x+.97*sin(delta.y*.31+clock*.76)+wave*.44);
+            float gleamLine=(1.-smoothstep(.12,2.7,arc))*(1.-smoothstep(4.,14.,abs(delta.y)));
+            float converge=length(delta)-mix(9.,.5,watch);
+            float crest=1.-smoothstep(.04,.64,abs(converge+.15*wind));
+            float light=gleamLine*(.4+.92*smoothstep(-.35,.93,wave))+crest*smoothstep(0.,.24,watch);
+            col+=vec3(.87,1.,1.)*light*gleam*smoothstep(.05,.86,depth);
+          }
           col*=.46+.54*smoothstep(11.,15.,abs(q.y)+max(0.,abs(q.x-128.)-6.));
           col=mix(col,skyTint,smoothstep(42.,190.,dist)*(.57+veil*.34));
           gl_FragColor=vec4(col,1.);
@@ -107,7 +126,7 @@ export function lake(parent: T.Group, env: Atmos) {
   // attachment on devices without renderable half floats.
   mirror.name = 'AlpineWater'
   mirror.rotation.x = -Math.PI / 2
-  mirror.position.set(178, waterY + 0.27, 30)
+  mirror.position.set(178, waterline, 30)
   parent.add(mirror)
   const uniforms = (mirror.material as T.ShaderMaterial).uniforms
   const renderMirror = mirror.onBeforeRender.bind(mirror)
@@ -141,6 +160,9 @@ export function lake(parent: T.Group, env: Atmos) {
     blossoms()
     uniforms.clock.value = t
     uniforms.night.value = env.night
+    const observing = journey.revisit.watching === 'lake'
+    uniforms.gleam.value = +(observing || (journey.revisit.hour === cards.lake.hour && journey.data.opened.includes('lake')))
+    uniforms.watch.value = observing ? journey.revisit.elapsed / watchSeconds : 0
     uniforms.rain.value = env.rain
     uniforms.twilight.value = env.sunset + env.dawn
     uniforms.veil.value = env.mist + env.rain * 0.5 + env.snow * 0.7

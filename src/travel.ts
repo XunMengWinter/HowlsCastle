@@ -3,6 +3,8 @@ import type { Director } from './camera'
 import type { Journey } from './journey'
 import { boxes, distance, inside, nearestSite, regionIds, regions, sites, type Point, type Region } from './world'
 import { stampArt } from './stamps'
+import { hourIcon, postcard } from './postcards'
+import { bellRange, cards, hours, range, vicinity, watchSeconds } from './revisit'
 import type { Soundscape } from './sound'
 import './travel.css'
 
@@ -21,18 +23,42 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
   })
   const original = el('postage').innerHTML
   let selected: Region = 'prairie'
+  let pending: Region | undefined
+  const print = el('print') as HTMLButtonElement
+  function enlarge(on: boolean) {
+    el('album').classList.toggle('enlarged', on)
+    print.setAttribute('aria-expanded', String(on))
+    print.ariaLabel = print.title = on ? '缩小明信片' : '放大明信片'
+  }
+  print.onclick = () => enlarge(print.getAttribute('aria-expanded') !== 'true')
   function select(id: Region) {
     selected = id
     const owned = j.data.opened.includes(id)
+    const collected = j.data.cards.includes(id)
+    const card = cards[id]
     const item = regions[id]
     el('postage').innerHTML = stampArt(id, original)
     el('postage').classList.toggle('missing', !owned)
     text('stamp', owned ? item.stamp : item.name + ' · 未收集')
     text('clue', owned ? item.clue : item.hint)
+    print.innerHTML = collected ? postcard(id) : owned ? hourIcon(card.hour) : ''
+    print.classList.toggle('empty', !collected)
+    print.disabled = !collected
+    enlarge(false)
+    if (!collected) print.ariaLabel = print.title = '未收录的明信片'
+    text('card-title', owned ? hours[card.hour] + ' · ' + card.title : '未寄出的明信片')
+    text('verse', collected ? card.caption : owned ? card.hint : '收下这里的邮票，就能读到重访线索。')
+    el('mark-card').hidden = !owned
+    text('mark-card', '标记' + vicinity(id).name + '附近')
+    el('seal').hidden = j.data.cards.length !== regionIds.length
     for (const key of regionIds) {
       el(key).setAttribute('aria-pressed', String(key === id))
       el(key).classList.toggle('owned', j.data.opened.includes(key))
     }
+  }
+  el('mark-card').onclick = () => {
+    j.mark(vicinity(selected))
+    page(false)
   }
   for (const id of regionIds) {
     const tab = document.createElement('button')
@@ -40,6 +66,16 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     tab.textContent = regions[id].name
     tab.onclick = () => select(id)
     el('stamp-list').append(tab)
+    const pin = document.createElement('button')
+    pin.id = 'moment-' + id
+    pin.ariaLabel = pin.title = vicinity(id).name + ' · ' + hours[cards[id].hour] + '线索'
+    pin.innerHTML = hourIcon(cards[id].hour)
+    pin.onclick = () => {
+      selected = id
+      page(true)
+    }
+    pin.hidden = true
+    el('moments').append(pin)
   }
   let notice = 0, redraw = 0, chime = 0, region = 0
   function entry() {
@@ -48,14 +84,33 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     el('travel').hidden = !j.active
     document.body.classList.toggle('exploring', j.active)
   }
-  function announce(value: string, duration = 2) {
+  function announce(value: string, duration = 2, card?: Region) {
     if (el('hud').hidden) return
-    text('discovery', value)
+    if (pending && notice > 0 && !card) return
+    pending = card
+    text('announcement', card ? '' : value)
+    el('receipt').hidden = !card
+    if (card) text('receipt', value)
     el('discovery').hidden = false
     notice = duration
   }
+  el('receipt').onclick = () => {
+    if (!pending) return
+    selected = pending
+    page(true)
+  }
+  function deliver() {
+    const id = j.newCard
+    j.newCard = undefined
+    if (!id || j.celebration || el('hud').hidden) return
+    selected = id
+    announce('收录「' + cards[id].title + '」· 查看', 5, id)
+  }
   function show(pages: boolean) {
     clear()
+    pending = undefined
+    notice = 0
+    el('discovery').hidden = true
     el('pages').hidden = !pages
     el('welcome').hidden = pages
     if (!book.open) book.showModal()
@@ -82,7 +137,7 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     close()
     const { x, z, heading } = j.data.safe
     w.reset(x, z, heading, fresh, true)
-    selected = j.data.opened.at(-1) ?? 'prairie'
+    selected = j.data.cards.at(-1) ?? j.data.opened.at(-1) ?? 'prairie'
     view(4)
     d.blend = 0
     d.range = 51
@@ -98,7 +153,7 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
   function welcome(confirm = false) {
     show(false)
     const warn = j.damaged ? '旅行记录损坏或版本不兼容。重新开始将覆盖原记录，关闭可保留原记录。' :
-      '确定清空进度并重新出发？已有邮票、地图和目的地都将清除。'
+      '确定清空进度并重新出发？已有邮票、明信片、地图和目的地都将清除。'
     text('welcome-text', confirm ? warn : j.exists ? '从上次安全落脚的位置继续，已收集的邮票保留在旅行邮册里。' :
       '从风车草原出发，寻找村口风铃下的木箱，收集第一枚旅行邮票。')
     text('depart', confirm ? '确认重新开始' : j.exists ? '继续探索' : '开始探索')
@@ -116,11 +171,14 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
   }
   function info() {
     const { visited, found, opened, target } = j.data
-    text('counts', '区域 ' + visited.length + '/4　 地标 ' + found.length + '/8　 邮票 ' + opened.length + '/4')
+    text('counts', '区域 ' + visited.length + '/4　地标 ' + found.length + '/8　邮票 ' + opened.length +
+      '/4　明信片 ' + j.data.cards.length + '/4')
     el('unmark').hidden = !target
     const tip = target ? '目的地 · ' + Math.round(distance(w.position, target)) + ' 米　点击其他位置可更换' :
       '点击地图标记目的地 · 拖动平移 · 滚轮或双指缩放'
-    text('map-tip', j.temporary ? temporary : el('album').hidden ? tip : '四季之旅 · 选择地区查看邮票与线索')
+    const albumTip = j.data.cards.length === regionIds.length ? '四时留影 · 点击明信片放大或缩小' :
+      j.data.cards.length ? '选择地区，点击已收录的明信片放大或缩小' : '选择地区，查看邮票和重访线索'
+    text('map-tip', j.temporary ? temporary : el('album').hidden ? tip : albumTip)
   }
   function page(album: boolean) {
     show(true)
@@ -160,8 +218,10 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
   }
   function open() {
     if (!j.open(w)) return
+    el('unlock').hidden = el('condition').hidden = el('bells').hidden = true
     sound.tone(660, 660, 0.18, 1.5)
     sound.tone(990, 990, 0.13, 1.6, 'sine', 0.14)
+    if (j.newCard) return deliver()
     selected = j.data.opened.at(-1)!
     if (j.celebration) celebrate()
     else page(true)
@@ -181,6 +241,20 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     const a = Math.atan2(p.z - w.position.z, p.x - w.position.x)
     const dir = ['东', '东南', '南', '西南', '西', '西北', '北', '东北'][Math.round(a * 4 / Math.PI + 8) % 8]
     return dir + ' · ' + Math.round(distance(p, w.position)) + ' 米'
+  }
+  function condition(id: Region) {
+    const card = cards[id]
+    const r = j.revisit
+    if (r.watching === id) return '正在留影 · ' + Math.max(.1, watchSeconds - r.elapsed).toFixed(1) + ' 秒'
+    if (card.hour !== r.hour && !r.grace) return hours[card.hour] + '再来 · ' + card.title
+    if (distance(w.position, card) > (id === 'forest' ? bellRange : range)) {
+      const needed = id === 'forest' ? '落地开箱' : id === 'lake' ? '12～30 米悬停' : '停步两秒'
+      return bearing(card) + ' · ' + needed
+    }
+    if (id === 'lake') return '离地 12～30 米，悬停两秒'
+    if (w.flight.stage !== 'ground') return '请先在附近空地降落'
+    if (id === 'forest') return r.grace ? '萤火将熄 · ' + Math.ceil(r.grace) + ' 秒' : '萤火之门 · 开启木箱'
+    return '停步两秒，收录明信片'
   }
   entry()
   return {
@@ -204,6 +278,7 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     update(dt: number) {
       if (!j.active) return
       const events = j.update(w, dt)
+      deliver()
       if (j.celebration && !el('hud').hidden) celebrate()
       const arrival = regionIds.find((id) => events.includes(id))
       if (arrival) {
@@ -215,13 +290,19 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
       const messages = events.filter((value) => value !== arrival)
       if (messages.length) announce(messages.join(' · '))
       notice -= dt
-      if (notice <= 0 || el('hud').hidden) el('discovery').hidden = true
+      if (notice <= 0 || el('hud').hidden) {
+        pending = undefined
+        el('discovery').hidden = true
+      }
       const outside = !inside(w.position)
       const back = outside ? sites[nearestSite(w.position)] : null
       const target = back ?? j.data.target
       el('course').hidden = !target
       if (target) text('course', (back ? '返回' + back.name : '目的地') + ' · ' + bearing(target))
       const nearby = j.nearby(w)
+      const moment = j.revisit.near
+      el('condition').hidden = !moment || !!nearby
+      if (moment && !nearby) text('condition', condition(moment))
       el('unlock').hidden = !j.canOpen(w)
       el('bells').hidden = !nearby
       el('volatile').hidden = !j.temporary

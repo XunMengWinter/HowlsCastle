@@ -1,3 +1,4 @@
+import { landings } from './routes.mjs'
 import assert from 'node:assert/strict'
 import { Walker } from '../src/walk.ts'
 import { Journey } from '../src/journey.ts'
@@ -32,7 +33,7 @@ function travel(flying, fps) {
   }
   function go(target) {
     const start = time
-    while (distance(w.position, target) > (flying ? 4 : 2)) {
+    while (distance(w.position, target) > (flying ? 1.6 : 2)) {
       const a = Math.atan2(w.position.z - target.z, target.x - w.position.x) - w.heading
       const error = Math.atan2(Math.sin(a), Math.cos(a))
       w.throttle = Math.abs(error) > 0.43 ? 0 : Math.min(1, distance(w.position, target) / (flying ? 16 : 3))
@@ -41,13 +42,16 @@ function travel(flying, fps) {
     }
     w.throttle = 0
   }
-  const airRoute = [sites.scarecrow, sites.barn, boxes.wheat, sites.gate, boxes.forest,
-    sites.cape, boxes.lake, { x: 184, z: 63 }, sites.dock, sites.bridge, boxes.prairie]
+  const airRoute = [sites.scarecrow, sites.barn, landings.wheat, sites.gate, sites.oak, landings.forest,
+    sites.cape, landings.lake, { x: 184, z: 63 }, sites.dock, sites.bridge, landings.prairie]
   const route = flying ? airRoute : loop.flatMap((p) => p.x === 16 && p.z === 183 ? [p, boxes.wheat] : [p])
   for (const target of route) {
     if (flying && w.flight.stage === 'ground') {
       assert(w.toggleFlight())
       until(() => w.flight.stage === 'fly', 7)
+      w.vertical = 1
+      until(() => w.flight.height >= 41, 5)
+      w.vertical = 0
     }
     go(target)
     if (flying && target.x === 184) {
@@ -73,16 +77,16 @@ function travel(flying, fps) {
   console.log(flying ? 'Fly + land' : 'Walk', { fps, seconds: Math.round(time), strokes, count })
   return j.data.opened
 }
-for (const fps of [15, 60]) {
+for (const fps of [15, 30, 60, 120]) {
   assert.deepEqual(travel(false, fps), travel(true, fps))
 }
 
 for (const fps of [15, 30, 60, 120]) {
   const w = new Walker()
-  w.reset(184, 0, -Math.PI / 2, true, true)
+  w.reset(171, 0, -Math.PI / 2, true, true)
   const step = (turn = 0) => w.step(1 / fps, turn, true, () => {})
   for (let i = 0; i < 12 * fps; i++) step()
-  assert(w.position.z > 9 && w.position.z < 11)
+  assert(w.position.z > 10 && w.position.z < 12)
   assert(w.speed < 0.01)
   const stopped = w.position.clone()
   w.throttle = -1
@@ -95,11 +99,22 @@ for (const fps of [15, 30, 60, 120]) {
   assert(w.toggleFlight())
   for (let i = 0; i < 6 * fps; i++) step()
   assert.equal(w.flight.stage, 'fly')
-  w.position.set(184, 12, 17)
+  w.position.set(171, 12, 17)
   assert(!w.toggleFlight(), 'dry center but toes over water')
-  w.position.set(184, 12, 8)
+  assert.equal(w.warning, '请到岸边降落')
+  w.position.set(169, 12, 8)
   w.flight.velocity = 17
   assert(!w.toggleFlight(), 'insufficient braking room')
+  assert.equal(w.warning, '请到岸边降落')
+  w.flight.velocity = 0
+  w.heading = -Math.PI / 2
+  w.throttle = -1
+  for (let i = 0; i < 2 * fps; i++) step()
+  w.throttle = 0
+  for (let i = 0; i < 3 * fps; i++) step()
+  assert(w.toggleFlight())
+  for (let i = 0; i < 8 * fps; i++) step()
+  assert(w.flight.stage === 'ground' && w.toggleFlight())
 }
 const old = {
   version: 1, seed: 789, world: 'windmill-1', windChime: true, village: true, prairie: true,
@@ -114,11 +129,16 @@ assert(migrated.start())
 const origin = tile({ x: 0, z: 0 })
 assert(migrated.data.fog[origin.z * grid + origin.x])
 assert.deepEqual(migrated.data.target, old.target)
-assert.deepEqual(migrated.data.safe, { x: 0, z: 0, heading: 0 })
+assert(migrated.adjusted && distance(migrated.data.safe, old.safe) < 30)
+assert(shore(migrated.data.safe.x, migrated.data.safe.z) >= clearance)
 assert.deepEqual(migrated.data.opened, ['prairie'])
 assert.deepEqual(migrated.data.visited, ['prairie'])
 assert.deepEqual(migrated.data.found, ['village'])
-assert.deepEqual(new Journey(storage).data, migrated.data)
+for (let i = 0; i < 2; i++) {
+  const resumed = new Journey(storage)
+  assert(resumed.start() && !resumed.adjusted)
+  assert.deepEqual(resumed.data, migrated.data)
+}
 console.log('Shore, braking and migration passed.')
 
 // Boundary crossings shorter than a second cannot accumulate a visit.

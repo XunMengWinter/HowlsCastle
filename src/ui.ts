@@ -16,6 +16,8 @@ const paths: Record<string, string> = {
   camera:
     '<path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
   gear: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/>',
+  harbour: '<path d="m2 9 8-6 8 6M5 8v8h10V8m-7 8v-5h4v5m2 0h8M2 20q3-2 5 0t5 0 5 0 5 0"/>',
+  cape: '<path d="m2 17 6-8 3 4 4-10 7 14H2ZM4 21h16M12 10l3-1 3 1"/>',
   film: '<rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/>',
   fly: '<path d="M21 3 3 10l8 3 3 8Z"/>',
   wings: '<path d="M12 18 9 9 2 5l2 7 5 3m3 3 3-9 7-4-2 7-5 3"/>',
@@ -72,25 +74,28 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
       ['fly', '自由探索'],
       ['wings', '驾驶跟随'],
       ['camera', '花湖远眺'],
+      ['harbour', '蓝顶码头'],
+      ['cape', '白石岬'],
     ],
   ]
   let auto = false,
     elapsed = 0
-  function view(i: number) {
+  function view(i: number, hint = true) {
     close()
-    if (i === 5) {
+    if (i >= 5) {
       if (!journey.active) return
-      view(3)
+      view(3, false)
       w.moving = false
-      d.lookAcrossLake()
+      d.lookAcrossLake(i - 5)
       refreshDriving()
-      toast(touch ? '拖动环顾 · 罗盘返回' : 'H 隐藏界面 · R 回到城堡')
+      if (!touch && !$('hud').hidden) toast('L 切换湖景 · H 隐藏界面 · R 返回')
+      else $('toast').hidden = true
       return
     }
     if (i === 3 || d.mode === 3) releaseStick()
     d.switchTo(i)
     refresh()
-    if (i === 3)
+    if (i === 3 && hint && !$('hud').hidden)
       toast(touch ? '拖动环顾 · 方向键飞行 · 罗盘返回' : '拖动环顾 · WASD 飞行 · Q / E 升降 · R 返回')
     $('pad').hidden = !touch || i !== 3
     $('stick').hidden = !touch || i === 3
@@ -108,7 +113,9 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     wrap.append(button, panel)
     $('selectors').append(wrap)
     button.onclick = () => {
-      if (i === 2) panel.children[5].toggleAttribute('hidden', !journey.active)
+      if (i === 2) {
+        for (const item of [...panel.children].slice(5)) item.toggleAttribute('hidden', !journey.active)
+      }
       const show = panel.hidden
       close()
       panel.hidden = !show
@@ -121,8 +128,10 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
         if (i === 0) {
           auto = j === 4
           elapsed = 0
-          if (!auto) e.time = j
-          else toast('昼夜流转已开启 · 每 25 秒切换时段')
+          if (!auto) {
+            e.time = j
+            journey.setTime(j, w)
+          } else toast('昼夜流转已开启 · 每 25 秒切换时段')
         } else if (i === 1) e.weather = j
         else view(j)
         close()
@@ -275,7 +284,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     if (k === 'Space') $('flight').click()
     if (k === 'KeyP') $('walk').click()
     if (k === 'KeyC') view((d.mode + 1) % 5)
-    if (k === 'KeyL' && journey.active) view(5)
+    if (k === 'KeyL' && journey.active) view(5 + (d.lakeView + 1) % 3)
     if (k === 'KeyR') view(0)
     if (k === 'KeyV') $('audio').click()
     if (k === 'KeyF') $('full').click()
@@ -292,6 +301,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
   }
   function update(dt: number) {
     drivingNotice()
+    if (journey.revisit.hour !== e.time) journey.setTime(e.time, w)
     trip.update(dt)
     refreshDriving()
     if (!$('altitude').hidden) {
@@ -301,8 +311,9 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     if (auto && (elapsed += dt) >= 25) {
       elapsed -= 25
       e.time = (e.time + 1) % 4
+      journey.setTime(e.time, w, true)
     }
     $('dial').setAttribute('transform', 'rotate(' + (-d.angle * 180) / Math.PI + ')')
   }
-  return { update, get paused() { return trip.paused } }
+  return { update, get paused() { return document.hidden || trip.paused } }
 }

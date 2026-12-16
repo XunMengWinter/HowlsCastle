@@ -1,3 +1,4 @@
+import { bellRange, cards, Revisit } from './revisit.ts'
 import { relocate, room } from './collision.ts'
 import type { Walker } from './walk.ts'
 import { area, boxes, cell, distance, grid, inside, regionAt, regionIds, safeGround, sites, siteIds, tile,
@@ -7,7 +8,7 @@ export const slot = 'howls-castle.journey'
 
 function blank() {
   return {
-    version: 2, world: 'four-regions-1', seed: 789,
+    version: 3, cards: [] as Region[], world: 'four-regions-1', seed: 789,
     safe: { x: 0, z: 0, heading: 0 },
     visited: [] as Region[], found: [] as Site[], opened: [] as Region[], completed: false,
     target: null as Point | null, fog: Array<number>(grid * grid).fill(0),
@@ -32,7 +33,7 @@ function restore(raw: string): RecordData {
       Math.max(Math.abs(data.safe.x), Math.abs(data.safe.z)) > 1e7))) {
     throw new Error('不兼容的旅行记录')
   }
-  if (!data.safe || !safeGround(data.safe)) data.safe = ref.safe
+  if (!data.safe) data.safe = ref.safe
   if (legacy) {
     if (!['prairie', 'village', 'windChime'].every((k) => typeof data[k] === 'boolean')) throw Error('旧记录损坏')
     if (data.prairie) ref.visited.push('prairie')
@@ -47,8 +48,13 @@ function restore(raw: string): RecordData {
     })
     return ref
   }
+  if (data.version === 2) {
+    data.version = ref.version
+    data.cards = []
+  }
   if (data.version !== ref.version || data.world !== ref.world ||
       !validIds(data.visited, regionIds) || !validIds(data.found, siteIds) || !validIds(data.opened, regionIds) ||
+      !validIds(data.cards, regionIds) || !data.cards.every((id: Region) => data.opened.includes(id)) ||
       data.completed !== (data.found.length === siteIds.length && data.opened.length === regionIds.length)) {
     throw Error('探索进度损坏')
   }
@@ -58,6 +64,8 @@ function restore(raw: string): RecordData {
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 export class Journey {
   data = blank()
+  revisit = new Revisit()
+  newCard?: Region
   adjusted = false
   active = false
   exists = false
@@ -98,6 +106,8 @@ export class Journey {
     const next = relocate(safe)
     this.adjusted = next !== safe
     if (this.adjusted) this.data.safe = { ...next, heading: safe.heading }
+    this.revisit = new Revisit()
+    this.newCard = undefined
     this.active = true
     this.dwell = this.elapsed = 0
     this.previous = undefined
@@ -129,8 +139,24 @@ export class Journey {
     if (!this.active) return
     return regionIds.find((id) => !this.data.opened.includes(id) && distance(w.position, boxes[id]) <= radius)
   }
+  setTime(hour: number, w: Walker, automatic = false) {
+    if (!this.active) return
+    this.revisit.setTime(hour, automatic, this.atNightBox(w))
+  }
+  get nightBox() {
+    return this.active && this.revisit.night && this.data.opened.includes('forest')
+  }
+  private atNightBox(w: Walker) {
+    return this.nightBox && w.flight.stage === 'ground' && distance(w.position, cards.forest) <= bellRange
+  }
   canOpen(w: Walker) {
-    return w.flight.stage === 'ground' && !!this.nearby(w, 12)
+    return w.flight.stage === 'ground' && (!!this.nearby(w, bellRange) ||
+      (this.atNightBox(w) && !this.data.cards.includes('forest')))
+  }
+  private collect(id: Region) {
+    this.data.cards.push(id)
+    this.save()
+    this.newCard = id
   }
   private checkCompletion() {
     const d = this.data
@@ -140,8 +166,12 @@ export class Journey {
     }
   }
   open(w: Walker) {
-    const id = this.nearby(w, 12)
-    if (!id || w.flight.stage !== 'ground') return false
+    if (!this.canOpen(w)) return false
+    const id = this.nearby(w, bellRange)
+    if (!id) {
+      this.collect('forest')
+      return true
+    }
     this.data.opened.push(id)
     this.checkCompletion()
     this.save()
@@ -196,6 +226,8 @@ export class Journey {
       this.data.visited.push(region)
       events.push(region)
     }
+    const card = this.revisit.update(w, dt, this.data.opened, this.data.cards)
+    if (card) this.collect(card)
     this.elapsed += dt
     if (events.length || this.elapsed >= 5) {
       this.save()
