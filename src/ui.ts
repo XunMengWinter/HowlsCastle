@@ -36,7 +36,7 @@ const paths: Record<string, string> = {
 }
 const icon = (name: string) => '<svg aria-hidden="true" viewBox="0 0 24 24">' + paths[name] + '</svg>'
 const $ = (id: string) => document.getElementById(id)!
-export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: Journey) {
+export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: Journey, pasture: () => void) {
   const w = d.walker,
     help = document.querySelector('dialog')!
   let timer = 0
@@ -76,12 +76,14 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
       ['camera', '花湖远眺'],
       ['harbour', '蓝顶码头'],
       ['cape', '白石岬'],
+      ['film', '山脊牧场'],
     ],
   ]
   let auto = false,
     elapsed = 0
   function view(i: number, hint = true) {
     close()
+    if (i === 8) return pasture()
     if (i >= 5) {
       if (!journey.active) return
       view(3, false)
@@ -114,7 +116,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     $('selectors').append(wrap)
     button.onclick = () => {
       if (i === 2) {
-        for (const item of [...panel.children].slice(5)) item.toggleAttribute('hidden', !journey.active)
+        for (const item of [...panel.children].slice(5, 8)) item.toggleAttribute('hidden', !journey.active)
       }
       const show = panel.hidden
       close()
@@ -266,14 +268,15 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
   document.addEventListener('pointerdown', (e) => {
     if (!(e.target as HTMLElement).closest('.select')) close()
   })
-  const trip = travel(journey, d, sound, () => {
+  function clearInput() {
     close()
     releaseStick()
     d.keys.clear()
     d.pointers.clear()
     d.release()
     $('toast').hidden = true
-  }, view)
+  }
+  const trip = travel(journey, d, sound, clearInput, view)
   window.onkeydown = (ev) => {
     if (help.open || ev.metaKey || ev.ctrlKey || ev.altKey) return
     if (trip.key(ev)) return
@@ -285,6 +288,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     if (k === 'KeyP') $('walk').click()
     if (k === 'KeyC') view((d.mode + 1) % 5)
     if (k === 'KeyL' && journey.active) view(5 + (d.lakeView + 1) % 3)
+    if (k === 'KeyG') pasture()
     if (k === 'KeyR') view(0)
     if (k === 'KeyV') $('audio').click()
     if (k === 'KeyF') $('full').click()
@@ -315,5 +319,5 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     }
     $('dial').setAttribute('transform', 'rotate(' + (-d.angle * 180) / Math.PI + ')')
   }
-  return { update, get paused() { return document.hidden || trip.paused } }
+  return { update, clearInput, get paused() { return document.hidden || trip.paused } }
 }

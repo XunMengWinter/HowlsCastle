@@ -452,3 +452,17 @@ kbd {
   #album.enlarged #print { width: min(55%, 67dvh); }
   #album.enlarged #seal { left: 3%; right: auto; }
 }
+
+#chart #pasture-route {
+  top: 12px;
+  right: 12px;
+  bottom: auto;
+  color: #ffe4a9;
+  font-size: 12px;
+}
+#guidance #ridge-view {
+  background: #ffedba;
+  color: #48351a;
+  font-weight: bold;
+  min-height: 38px;
+}

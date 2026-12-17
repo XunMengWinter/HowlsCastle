@@ -1,3 +1,5 @@
+import type { RangeArt } from './pasture/explore'
+import { pastureWeight } from './pasture/range'
 import { sightline } from './planting'
 import { pier } from './landmarks'
 import { village } from './village'
@@ -125,16 +127,18 @@ function patch(ix: number, iz: number, mat: T.Material, active: boolean) {
     const x = (ix + rand()) * 16,
       z = (iz + rand()) * 16,
       y = (active ? villageFloor(x, z, ground(x, z), true) : ground(x, z)) - 0.046
+    const pasture = active ? pastureWeight(x, z) : 0
     const verge = active ? roadDistance(x, z) : 30
     const lakeside = active && x > 134 && x < 242 && z > 15 && z < 114 && shore(x,z) < 9
+    if (pasture > .8 && x > -56 && x < -5 && z < -58 && z > -70) continue
     if (active && Math.abs(x - pier.x) < 8.52 && z > pier.z - 13.8 && z < pier.z) continue
     if (active && (shore(x, z) < (lakeside ? .28 : 1) || streamBed(x, z) < 1.5 || field(x, z) || verge < 2.1 ||
       (Math.abs(x - sites.bridge.x) < 11.5 && Math.abs(z) < 13))) continue
     tint(x, z, col)
-    const h = (0.25 + rand() * 0.41) * (0.45 + noise(x * 0.44, z * 0.44))
+    const h = (1 - .66 * pasture) * (0.25 + rand() * 0.41) * (0.45 + noise(x * 0.44, z * 0.44))
     const a = rand() * tau
-    const flower = j < (lakeside ? 630 : 305) && noise(x * 0.24, z * 0.24) + rand() * 0.58 > 0.78
-    const b = (flower ? (0.55 + rand() * 0.51) * (lakeside ? .77 : 1) : h * (lakeside ? .74 : 1)) * (0.28 + 0.72 * T.MathUtils.smoothstep(verge, 2, 3.5)),
+    const flower = j < (lakeside ? 630 : pasture > .5 ? 86 : 305) && noise(x * 0.24, z * 0.24) + rand() * 0.58 > 0.78
+    const b = (flower ? (1 - .71 * pasture) * (0.55 + rand() * 0.51) * (lakeside ? .77 : 1) : h * (lakeside ? .74 : 1)) * (0.28 + 0.72 * T.MathUtils.smoothstep(verge, 2, 3.5)),
       w = flower ? 0.014 : 0.021 + rand() * 0.044
     const dx = w * cos(a),
       dz = w * sin(a),
@@ -275,6 +279,7 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
   const p = geo.attributes.position,
     col = new T.Color(),
     colors = []
+  const grassland = new T.Color(0xaec94d)
   const sand = new T.Color(0xd8b67b), gold = new T.Color(0xe2a437), shade = new T.Color(0x215745)
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + ix * size,
@@ -295,6 +300,8 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
         const plot = Math.floor((x + 53) / 39) + Math.floor((z - 102) / 33) * 2
         col.copy(gold).multiplyScalar(.82 + .09 * (plot % 4) + sin(x * 2) * .13)
       }
+      const pasture = pastureWeight(x, z)
+      if (pasture) col.lerp(grassland, .64 * pasture)
       const bank = shore(x,z)
       if (x > 134 && z > 15 && z < 119 && x < 240) {
         col.lerp(sunlit, .4 * (1 - T.MathUtils.smoothstep(bank, 4, 14)))
@@ -326,7 +333,7 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
       {
         const w = h * (0.55 + rand() * 0.46)
         const color = rand()
-        if (active && ((a > 37 && a < 105 && b > -50 && b < -14) || shore(a, b) < 8 || field(a, b) || roadDistance(a, b) < 13 || woodland(a, b) < 1)) continue
+        if (active && (pastureWeight(a,b) > .07 || (a > -84 && a < 25 && b > -160 && b < 11) || (a > 37 && a < 105 && b > -50 && b < -14) || shore(a, b) < 8 || field(a, b) || roadDistance(a, b) < 13 || woodland(a, b) < 1)) continue
         dummy.position.set(a, y - 0.64, b)
         dummy.scale.set(w, h, w)
         dummy.updateMatrix()
@@ -353,15 +360,26 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
   group.add(trees)
   return { group, trees }
 }
-export function meadow(scene: T.Scene, env: Atmos) {
+export function meadow(scene: T.Scene, env: Atmos, art: RangeArt) {
   const field = plants(),
     mat = new T.MeshLambertMaterial({ vertexColors: true }),
     forest = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   mat.onBeforeCompile = (s) => {
     cloudShadow(s)
     s.uniforms.wet = wet
-    s.fragmentShader = 'uniform float wet;\n' + s.fragmentShader
+    s.uniforms.brush = art.brush
+    s.uniforms.paintMix = art.amount
+    s.fragmentShader = 'uniform sampler2D brush; uniform float paintMix,wet;\n' + s.fragmentShader
     s.fragmentShader = s.fragmentShader.replace('float flecks=', `
+      if(exploring>.5 && paintMix>.001 && p.x<34. && p.x>-105. && p.y< -8. && p.y> -166.) {
+        float weight=smoothstep(-105.,-66.,p.x)*(1.-smoothstep(3.,34.,p.x))*smoothstep(-166.,-123.,p.y)*(1.-smoothstep(-33.,-8.,p.y));
+        vec2 uv=p*vec2(.043,.052)+.026*grain(p*.16);
+        vec3 paint=texture2D(brush,uv).rgb;
+        float pasture=weight*paintMix*smoothstep(.0,.22,diffuseColor.g-diffuseColor.r+.052);
+        diffuseColor.rgb=mix(diffuseColor.rgb,pow(paint,vec3(2.2)),pasture*.73);
+        shade*=.63+.37*smoothstep(3.,8.,length(p-vec2(-25.3,-65.4)));
+        shade*=.7+.3*smoothstep(2.,6.,length(p-vec2(-32.45,-67.6)));
+      }
       if(exploring>.5 && p.x>=0. && p.x<118. && abs(p.y)<15.){
         float mid=p.x<60.?-.14*p.x+2.5*sin(.11*p.x):
           p.x<88.?mix(-7.621,-4.,(p.x-60.)/28.):mix(-4.,0.,clamp((p.x-88.)/21.,0.,1.));

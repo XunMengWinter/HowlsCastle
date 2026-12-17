@@ -1,6 +1,8 @@
+import { pastureRoute } from './pasture/directions'
+import { crest, crestTrail, isFarmTarget, isPastureTarget, pastureWeight, waterMeadow } from './pasture/range'
 import { vicinity } from './revisit'
 import type { Journey } from './journey'
-import { area, grid, inside, tile, field, woodland, shore, loop, regions, sites, nearestSite,
+import { area, grid, inside, tile, field, woodland, shore, paths, regions, sites, nearestSite,
   siteIds, regionIds, type Point, type Site } from './world'
 import { clamp, ground, noise, random, tau } from './math'
 import type { Walker } from './walk'
@@ -8,6 +10,7 @@ import type { Walker } from './walk'
 const symbols = { village: '✣', bridge: '∩', dock: '⚓', cape: '▲', oak: '♣', gate: '✦', barn: '⌂', scarecrow: '✳' }
 const side = area.radius * 2
 const left = area.x - area.radius, top = area.z - area.radius
+const stops = [[waterMeadow, 'flock', '羊铃草地'], [crest, 'crest', '山脊牧场']] as const
 
 // Bake a north-up relief from the same hills as the 3D meadow. Keep the
 // unrevealed layer muted and free of icons, roads and treasure locations.
@@ -36,7 +39,7 @@ function terrain() {
   c.translate(-left, -top)
   for (let i = 0; i < 2300; i++) {
     const x = left + rand() * side, z = top + rand() * side
-    if (field(x, z) || shore(x, z) < 5 || (woodland(x, z) > 1 && noise(x / 23, z / 23) < 0.66)) continue
+    if (pastureWeight(x, z) > .05 || field(x, z) || shore(x, z) < 5 || (woodland(x, z) > 1 && noise(x / 23, z / 23) < 0.66)) continue
     c.fillStyle = '#31594b76'
     c.beginPath()
     c.moveTo(x - 1.36, z + 1)
@@ -45,7 +48,10 @@ function terrain() {
     c.fill()
   }
   c.beginPath()
-  for (const p of loop) c.lineTo(p.x, p.z)
+  for (const path of paths) {
+    c.moveTo(path[0].x, path[0].z)
+    for (const p of path) c.lineTo(p.x, p.z)
+  }
   c.lineCap = 'round'
   c.strokeStyle = '#96693699'
   c.lineWidth = 3.1
@@ -95,10 +101,14 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
   const canvas = document.querySelector<HTMLCanvasElement>('#world')!
   let bake: ReturnType<typeof terrain>, layer: HTMLCanvasElement, version = -1
   let focus: Point = { ...area }, zoom = 1
-  const scale = () => Math.min(canvas.clientWidth, canvas.clientHeight * 1.14) / side * zoom
+  const scale = () => Math.max(1, Math.min(canvas.clientWidth - 8, canvas.clientHeight - 15)) / side * zoom
   const known = (id: Site) => {
     const { x, z } = tile(sites[id])
     return j.data.found.includes(id) || j.data.fog[z * grid + x]
+  }
+  const knownStop = ([site, id]: typeof stops[number]) => {
+    const { x, z } = tile(site)
+    return isPastureTarget(j.data.target) || j.data.pasture.includes(id) || j.data.fog[z * grid + x]
   }
   function draw(small = false) {
     if (version !== j.fogVersion) {
@@ -187,8 +197,46 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
         pin.style.top = y + 'px'
       }
     }
-    const target = !inside(w.position) ? sites[nearestSite(w.position)] : j.data.target
-    if (target) {
+    const navigating = isPastureTarget(j.data.target)
+    const guide = navigating ? (w.flight.airborne ? [j.data.target!] : pastureRoute(w.position, j.data.target!)) : []
+    if (navigating) {
+      c.save()
+      c.strokeStyle = '#ffdf85'
+      c.lineWidth = small ? 2 : 3
+      c.setLineDash([5, 4])
+      c.beginPath()
+      c.moveTo(X(w.position.x), Z(w.position.z))
+      for (const p of guide) c.lineTo(X(p.x), Z(p.z))
+      if (isFarmTarget(j.data.target) && !j.data.pasture.includes('crest')) {
+        for (const p of crestTrail.slice(crestTrail.indexOf(waterMeadow) + 1)) c.lineTo(X(p.x), Z(p.z))
+      }
+      c.stroke()
+      c.restore()
+    }
+    for (const stop of stops) {
+      if (!knownStop(stop)) continue
+      const [site, id, name] = stop
+      const found = j.data.pasture.includes(id)
+      const x = X(site.x), y = Z(site.z)
+      c.beginPath()
+      c.arc(x, y, small ? 5 : 9, 0, tau)
+      c.fillStyle = found ? '#ffe197' : '#203c3a'
+      c.strokeStyle = found ? '#824a20' : '#ffdca0'
+      c.lineWidth = 1.6
+      c.fill()
+      c.stroke()
+      if (!small) {
+        c.fillStyle = c.strokeStyle
+        c.textAlign = 'center'
+        c.font = 'bold 12px sans-serif'
+        c.fillText(found ? '✓' : id === 'crest' ? '2' : '1', x, y + 4)
+        label(name, x, y + 24)
+      }
+    }
+    const current = j.data.target
+    const target = !inside(w.position) ? sites[nearestSite(w.position)] :
+      current && navigating && small && !w.flight.airborne ? guide[0] : current
+    if (target && (!navigating || small)) {
       let x = X(target.x), z = Z(target.z)
       const ratio = small ? Math.max(1, Math.hypot(x, z) / (width / 2 - 10)) : 1
       x /= ratio
@@ -268,7 +316,10 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
     const p = { x: focus.x + tap.x / scale(), z: focus.z + tap.z / scale() }
     tap = null
     const hit = siteIds.find((id) => known(id) && Math.hypot(p.x - sites[id].x, p.z - sites[id].z) * scale() < 15)
-    if (hit) onMark(sites[hit])
+    const stop = stops.find(item => knownStop(item) &&
+      Math.hypot(p.x - item[0].x, p.z - item[0].z) * scale() < 13)
+    if (stop) onMark(stop[0])
+    else if (hit) onMark(sites[hit])
     else if (inside(p)) onMark(p)
     draw()
   }
@@ -278,6 +329,19 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
   }
   return {
     draw,
+    showPasture() {
+      tap = null
+      pointers.clear()
+      const route = [w.position, crest, waterMeadow, ...pastureRoute(w.position, j.data.target ?? crest)]
+      const xs = route.map(p => p.x), zs = route.map(p => p.z)
+      const x0 = Math.min(-62, ...xs), x1 = Math.max(72, ...xs)
+      const z0 = Math.min(-110, ...zs), z1 = Math.max(18, ...zs)
+      focus = { x: (x0+x1)/2, z: (z0+z1)/2 }
+      zoom = 1
+      const k = scale()
+      zoom = clamp(Math.min((canvas.clientWidth-76)/(x1-x0), (canvas.clientHeight-84)/(z1-z0))/k, .56, 1.86)
+      draw()
+    },
     center(castle = false) {
       tap = null
       pointers.clear()

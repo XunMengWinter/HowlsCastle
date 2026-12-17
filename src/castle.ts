@@ -52,6 +52,10 @@ export async function castle(renderer: T.WebGLRenderer) {
   return {
     hull,
     legs,
+    closeView(rain = 0) {
+      detail.geometry = nearGeometry
+      material.roughness = dry - .36 * rain
+    },
     wings,
     update(cam: T.PerspectiveCamera, env: Atmos, ratio: number, dt: number) {
       // Hysteresis prevents flicker while orbiting the transition distance.

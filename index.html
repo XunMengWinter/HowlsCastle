@@ -34,6 +34,7 @@
           <div id="course" hidden></div>
           <div id="bells" hidden></div>
           <div id="condition" hidden></div>
+          <button id="ridge-view" title="切换山脊机位 J" hidden></button>
           <small id="volatile" hidden>本次旅行仅在当前页面保留</small>
         </div>
         <div id="discovery" role="status" hidden>
@@ -77,6 +78,17 @@
     </main>
     <button id="hide" class="round" aria-label="隐藏界面" title="隐藏界面 H" hidden></button>
     <div id="toast" hidden></div>
+    <section id="pasture" hidden aria-label="山脊牧场">
+      <div id="pasture-stage"></div>
+      <div id="pasture-status" role="status"></div>
+      <div id="pasture-controls" class="rest">
+        <button id="pasture-play" title="暂停或播放 P">暂停</button>
+        <button id="pasture-look" aria-label="切换构图" title="切换构图 C">原构图</button>
+        <button id="pasture-reset" title="回到开场 R">重看</button>
+        <button id="pasture-audio" title="切换声音 V">声音</button>
+        <button id="pasture-close" title="返回城堡 Esc">返回</button>
+      </div>
+    </section>
     <dialog>
       <button id="close" class="round" aria-label="关闭"></button>
       <h2>旅途指南</h2>
@@ -96,6 +108,10 @@
         <dd>Shift / P</dd>
         <dt>切换视角 · 回到城堡</dt>
         <dd>C / R</dd>
+        <dt>羊群近景 · 山脊远眺</dt>
+        <dd>J</dd>
+        <dt>牧场观景 · 返回</dt>
+        <dd>G / Esc</dd>
         <dt>探索之旅 · 世界地图</dt>
         <dd>M</dd>
         <dt>远眺湖面 · 码头 · 白石岬</dt>
@@ -108,6 +124,8 @@
       <p>默认自动行走。按 W / S 或推摇杆切换手动驾驶，松开后停步或悬停。飞行时用 E / Q 或右侧箭头升降。沿小径过石桥，飞过水面请到岸边降落。自由探索时只控制镜头，用 WASD 或方向键移动。</p>
       <p>探索中按 L 依次查看花湖远眺、蓝顶码头和白石岬，也可在视角菜单里直接选择。观景会暂停巡航，按 R 或点罗盘返回城堡。</p>
       <p>收下各区邮票后，按 M 翻阅旅行邮册。点地图上的时段图标也能查看重访线索。切换到对应时段，停步、悬停或打开夜间木箱，就能收录明信片。四张集齐后，邮册会盖上「四时留影」纪念章。</p>
+      <p>探索中按 M 选择「牧场指路」。从风车村西侧沿土路向北，经过羊群再上山脊。落地收集两处足迹，在羊群旁或山脊上按 J 切换机位，仍可驾驶。再按 J 回到跟随。</p>
+      <p>按 G 或从视角菜单选「山脊牧场」可暂停旅程，单独观景。轻触或移动鼠标显示控制栏，拖动取景，双指或滚轮缩放。按 P 暂停，C 切换构图，R 重看，Esc 回到原来的旅程。</p>
       <p class="credit">
         更多 AI 编程实战与互动作品 ·
         <a href="https://aicoding101.app" target="_blank" rel="noopener noreferrer">aicoding101.app</a>
@@ -129,6 +147,7 @@
         <div id="chart">
           <canvas id="world" aria-label="四区地图，点击标记目的地"></canvas>
           <div id="moments"></div>
+          <button id="pasture-route" title="标记山脊牧场路线"></button>
           <div class="north">N<br/>✧</div>
           <button id="locate">◎ 定位城堡</button>
           <button id="unmark" hidden>取消标记</button>

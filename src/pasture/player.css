@@ -1,0 +1,42 @@
+.in-pasture :is(#hud, #hide, #toast) { display: none; }
+#pasture, #pasture-stage {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+}
+#pasture-stage { cursor: grab; }
+#pasture-stage:active { cursor: grabbing; }
+#pasture-status {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fffef1;
+  font: 18px var(--font);
+  letter-spacing: .16em;
+  background: #3d5c72;
+  pointer-events: none;
+}
+#pasture-controls {
+  position: fixed;
+  left: 50%;
+  top: max(env(safe-area-inset-top), 16px);
+  transform: translateX(-50%);
+  display: flex;
+  padding: 3px;
+  border: 1px solid #fff5d388;
+  background: #0e2a32ca;
+  backdrop-filter: blur(15px);
+  border-radius: 28px;
+  transition: opacity .18s;
+}
+#pasture-controls.rest { opacity: 0; pointer-events: none; transition: none; }
+#pasture-controls.rest button { pointer-events: none; }
+#pasture-controls button {
+  white-space: nowrap;
+  padding: 10px clamp(10px, 2vw, 19px);
+  border-radius: 22px;
+  font-size: 14px;
+}
+#pasture-controls button:hover { background: #fff2bd2a; }
+#pasture-controls #pasture-close { color: var(--gold); }

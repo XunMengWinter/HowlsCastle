@@ -73,15 +73,15 @@ export function bindLegs(mesh: T.SkinnedMesh, hull: T.Group, walker: Walker) {
 
   const inv = new T.Matrix4(), rotation = new T.Quaternion(), yaw = new T.Quaternion()
   const axis = v(), bend = v(), knee = v()
-  return () => {
+  return (state = walker) => {
     inv.copy(hull.matrixWorld).invert()
     rotation.copy(hull.quaternion).invert()
-    walker.feet.forEach((p, i) => {
+    state.feet.forEach((p, i) => {
       const { hip, upper, shin, foot, pole, folded, curled, height } = legs[i]
-      const slope = normal(p.position.x, p.position.z)
+      const slope = normal(p.position.x, p.position.z, state.terrain)
       foot.quaternion.setFromUnitVectors(up, slope)
         .multiply(yaw.setFromAxisAngle(up, p.yaw)).premultiply(rotation)
-      const clearance = Math.max(0, walker.flight.height - p.extension)
+      const clearance = Math.max(0, state.flight.height - p.extension)
       const tuck = smooth(clearance, 0, foldHeight - p.extension)
       foot.quaternion.slerp(curled, tuck)
       const ankle = foot.position.copy(p.position).addScaledVector(slope, height)

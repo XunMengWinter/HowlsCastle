@@ -1,3 +1,5 @@
+import { farmRange } from './pasture/explore'
+import { pasturePlayer } from './pasture/player'
 import { regionsScene } from './regions'
 import * as T from 'three'
 import { loadBuildings } from './buildings'
@@ -52,10 +54,13 @@ async function main() {
   const fx = effects(scene, hull, env),
     sound = new Soundscape(),
     director = new Director(cam, walker, renderer.domElement, hull)
-  const hud = interfaceUI(director, env, sound, journey)
+  const range = farmRange(scene, sound)
   const animate = rig(body.legs, hull, walker),
-    light = sky(scene, cloud, alpine, env, journey),
-    land = meadow(scene, env)
+    light = sky(scene, cloud, alpine, env, journey, range.art),
+    land = meadow(scene, env, range.art)
+  const hud = interfaceUI(director, env, sound, journey, () => { void pasture.enter() })
+  const pasture = pasturePlayer(renderer, scene, sound, hud.clearInput, body, animate, fx.onHull, cloud)
+  if (location.hash === '#pasture' || document.body.dataset.start === 'pasture') await pasture.enter()
   let t = 0,
     prev = 0
   document.addEventListener('visibilitychange', () => {
@@ -65,6 +70,11 @@ async function main() {
     const delta = (ms - prev) / 1000,
       dt = Math.max(0, Math.min(delta, 0.067))
     prev = ms
+    if (pasture.active) {
+      pasture.draw(document.hidden ? 0 : dt)
+      markReady()
+      return
+    }
     // A resize clears the drawing buffer, even when the map has paused movement.
     if (hud.paused) {
       if (redraw) draw()
@@ -108,14 +118,19 @@ async function main() {
     fx.update(dt, t, cam, walker.flight)
     farms(cam.position, t, env.night + env.sunset * 0.52, p, dt)
     regions(journey.active, t, env.night, env.rain, p, cam)
+    range.update(journey.active, walker, cam, t, dt, env)
     sound.update(t, env.rain, walker.flight)
     land(cam.position, t, p, walker.feet, walker.flight, journey.active)
     light(t < 0.09 ? 5 : dt, t, cam, p)
     body.update(cam, env, ratio, dt)
+    if (director.ridge) body.closeView(env.rain)
     draw()
   }
   function draw() {
     renderer.render(scene, cam)
+    markReady()
+  }
+  function markReady() {
     redraw = false
     if (!loading.hidden) loading.hidden = true
     if (!document.body.dataset.ready) {

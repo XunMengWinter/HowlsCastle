@@ -1,3 +1,4 @@
+import { yard, keeper, wall, wallSpans, hay } from './pasture/range.ts'
 import { ground } from './math.ts'
 import { sites, waterY, type Point } from './world.ts'
 
@@ -30,7 +31,7 @@ export const gatePosts = [-1, 1].map((sign) => ({ x: gate.x, z: gate.z + sign * 
 // it but blocks the vertical column needed for takeoff and landing.
 export type Solid = Point & {
   kind: 'tower' | 'sails' | 'wall' | 'eaves' | 'rail' | 'lantern' |
-    'boathouse' | 'rock' | 'oak' | 'gate' | 'lintel' | 'barn' | 'silo'
+    'farmhouse' | 'hay' | 'fence' | 'shepherd' | 'boathouse' | 'rock' | 'oak' | 'gate' | 'lintel' | 'barn' | 'silo'
   yaw: number
   halfX: number
   halfZ: number
@@ -45,6 +46,12 @@ function rect(kind: Solid['kind'], p: Point, halfX: number, halfZ: number, top: 
   return { ...round(kind, p, 0, top), halfX, halfZ }
 }
 export const regionSolids: Solid[] = [
+  { ...rect('farmhouse', yard, 9.15 * yard.scale, 6.32 * yard.scale, ground(yard.x, yard.z) + 10.3 * yard.scale), yaw: yard.yaw },
+  rect('hay', hay, 6.7 * yard.scale, 5.65 * yard.scale, ground(hay.x, hay.z) + 7 * yard.scale),
+  ...wallSpans.map(([left, right]) => rect('fence', {
+    x: wall.x + (left + right) * .5 * yard.scale, z: wall.z,
+  }, (right - left) * .5 * yard.scale + .16, .36, ground(wall.x, wall.z) + 7.4 * yard.scale)),
+  round('shepherd', keeper, .68, ground(keeper.x, keeper.z) + 1.74),
   rect('boathouse', boathouse, .34 * boathouse.scale, .5 * boathouse.scale, boathouse.y + .95 * boathouse.scale),
   rect('eaves', boathouse, .421 * boathouse.scale, .5 * boathouse.scale, boathouse.y + .56 * boathouse.scale),
   round('rock', headland, headland.scale * .59, headland.y + .88 * headland.scale),

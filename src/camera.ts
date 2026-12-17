@@ -1,9 +1,12 @@
+import { atCrest, atFarm, valleyEye } from './pasture/range'
 import { PerspectiveCamera, Vector2, Raycaster, Group } from 'three'
 import { v, cos, sin, ground, clamp } from './math'
 import type { Walker } from './walk'
 export class Director {
   mode = 0
   lakeView = -1
+  ridge: false | 'crest' | 'flock' = false
+  private ridgeZoom = 1
   az = 0.89
   tilt = -0.085
   range = 36
@@ -42,6 +45,10 @@ export class Director {
       this.range = 13.5
     }
     const zoom = (d: number) => {
+      if (this.ridge) {
+        this.ridgeZoom = clamp(this.ridgeZoom * Math.exp(-d), .67, 1.48)
+        return
+      }
       if (this.mode === 3) this.free.addScaledVector(cam.getWorldDirection(v()), -d * 13)
       else this.range = clamp(this.range * Math.exp(d), this.mode === 1 ? 8 : 10, 105)
     }
@@ -106,6 +113,14 @@ export class Director {
       this.keys.clear()
       this.stick.set(0, 0)
     }
+    if (this.ridge) {
+      const aspect = this.cam.aspect
+      this.ridge = false
+      this.cam.clearViewOffset()
+      this.cam.aspect = aspect
+      this.cam.fov = 40
+      this.cam.updateProjectionMatrix()
+    }
     this.mode = i
     this.lakeView = -1
     this.release()
@@ -123,6 +138,54 @@ export class Director {
       this.range = [36, 17, 42, 0, 39][i]
       this.level = [8.12, 1.94, 8.12, 0, 8.8][i]
     }
+  }
+  toggleRidge() {
+    const enable = this.ridge ? false : this.canFrameRidge
+    if (!enable && !this.ridge) return
+    this.switchTo(4)
+    this.ridge = enable
+    this.ridgeZoom = 1
+    this.blend = 0
+  }
+  get canFrameRidge() {
+    const w = this.walker
+    if (!w.exploring || w.flight.height >= 16) return false
+    if (atCrest(w.position)) return 'crest' as const
+    if (atFarm(w.position) && w.flight.height < 5) return 'flock' as const
+    return false
+  }
+  private frameRidge() {
+    const { cam, walker: w } = this
+    const aspect = cam.aspect
+    if (this.ridge === 'flock') {
+      // Retreat from the player if they drive towards the valley camera.
+      const side = clamp((w.position.x + 16) / 17, -1, 1)
+      const retreat = Math.max(0, w.position.z + 43) * 1.35
+      cam.position.set(-19 + side * 12, -1.43 + retreat * .24, -26 + retreat)
+      cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + 1.4)
+      this.target.set(-18, -3.3, -51)
+      cam.lookAt(this.target)
+      cam.fov = (aspect < 1 ? 62 : 38) / this.ridgeZoom
+      cam.updateProjectionMatrix()
+      this.angle = Math.atan2(cam.position.x - this.target.x, cam.position.z - this.target.z)
+      return
+    }
+    const hud = !document.getElementById('hud')!.hidden
+    const depth = valleyEye.z - w.position.z
+    const lens = Math.min(2350, depth * 22) * this.ridgeZoom
+    const space = hud && aspect >= 1 ? Math.min(.4, 148 / innerHeight) : 0
+    const width = Math.max(1060, 724 * aspect) * (1 + space), h = width / aspect
+    const actor = (w.position.x - valleyEye.x) * lens / depth
+    const center = actor - clamp(actor, -.21 * width, .21 * width)
+    const rise = Math.max(0, w.flight.height - .7) * lens / depth
+    cam.position.set(valleyEye.x, valleyEye.y, valleyEye.z)
+    cam.rotation.set(0, 0, 0)
+    cam.fov = 2 * Math.atan(362 / lens) * 180 / Math.PI
+    cam.setViewOffset(1340, 724, 670 + center - width / 2, 318 + space * 270 - rise - h / 2, width, h)
+    cam.aspect = aspect
+    this.angle = 0
+    this.target.copy(w.position)
+    this.target.y += 9
   }
   lookAcrossLake(index = 0) {
     this.lakeView = index
@@ -156,6 +219,10 @@ export class Director {
   }
   update(dt: number, t: number) {
     const { walker: w, cam, keys } = this
+    if (this.ridge) {
+      if (this.canFrameRidge === this.ridge) return this.frameRidge()
+      this.toggleRidge()
+    }
     const fwd = +this.down('KeyW', 'ArrowUp') - +this.down('KeyS', 'ArrowDown')
     const side = +this.down('KeyD', 'ArrowRight') - +this.down('KeyA', 'ArrowLeft')
     const dest = v(),

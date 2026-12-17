@@ -250,30 +250,34 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
     m.scale.set(span, span * (0.18 + rand() * 0.18), 1)
     return { m, x: rand() * 240, y: 26 + rand() * 26, z: rand() * 240 }
   })
+  function onHull(t: number, night = 0, sunset = 0) {
+    const dark = night + sunset * 0.67
+    windows.visible = dark > 0.12
+    windows.color.setRGB(1, 0.57, 0.083).multiplyScalar(Math.min(2, dark * 3))
+    lamps.forEach((lamp, i) => {
+      lamp.visible = dark > 0.01
+      lamp.material.opacity = dark * (0.84 + 0.16 * sin(t * 3 + i))
+    })
+    const fp = banner.attributes.position
+    for (let i = 0; i < fp.count; i++) {
+      const u = (i % 19) / 18,
+        w = Math.floor(i / 19) / 4
+      fp.setXYZ(
+        i,
+        -3 * u,
+        0.67 * (0.5 - w) * (1 - u * 0.85) + 0.18 * u * sin(u * 6 - t * 5),
+        0.33 * u * sin(u * 9 - t * 6),
+      )
+    }
+    fp.needsUpdate = true
+    banner.computeVertexNormals()
+    return dark
+  }
   return {
-    land,
+    land, onHull,
     update(dt: number, t: number, cam: T.Camera, flight: Flight) {
       const { night, sunset } = env
-      const dark = night + sunset * 0.67
-      windows.visible = dark > 0.12
-      windows.color.setRGB(1, 0.57, 0.083).multiplyScalar(Math.min(2, dark * 3))
-      lamps.forEach((lamp, i) => {
-        lamp.visible = dark > 0.01
-        lamp.material.opacity = dark * (0.84 + 0.16 * sin(t * 3 + i))
-      })
-      const fp = banner.attributes.position
-      for (let i = 0; i < fp.count; i++) {
-        const u = (i % 19) / 18,
-          w = Math.floor(i / 19) / 4
-        fp.setXYZ(
-          i,
-          -3 * u,
-          0.67 * (0.5 - w) * (1 - u * 0.85) + 0.18 * u * sin(u * 6 - t * 5),
-          0.33 * u * sin(u * 9 - t * 6),
-        )
-      }
-      fp.needsUpdate = true
-      banner.computeVertexNormals()
+      const dark = onHull(t, night, sunset)
       const plume = flight.spread * flight.power
       const trail = v(-flight.velocity, 0, 0).applyQuaternion(hull.quaternion)
       for (const s of steam) {

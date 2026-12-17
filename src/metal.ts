@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { v, cos, sin, tau, ground } from './math.ts'
+import { v, cos, sin, tau } from './math.ts'
 import { mount, unit } from './chassis.ts'
 import { bindLegs } from './legs.ts'
 import type { Walker } from './walk.ts'
@@ -101,10 +101,10 @@ export function rig(mesh: T.SkinnedMesh, hull: T.Group, walker: Walker) {
     return g
   })
   const animateLegs = bindLegs(mesh, hull, walker)
-  return (t: number) => {
-    const { position, heading, phase, speed, flight } = walker
+  return (t: number, state = walker) => {
+    const { position, heading, phase, speed, flight, terrain: ground } = state
     hull.position.copy(position)
-    hull.position.y = walker.y + 0.036 * sin(t * 1.8)
+    hull.position.y = state.y + 0.036 * sin(t * 1.8)
     // Average the slope across the stance, not the small bumps below the centre.
     const { x, z } = position
     const slope = v(ground(x - 5, z) - ground(x + 5, z), 10, ground(x, z - 5) - ground(x, z + 5)).normalize()
@@ -116,6 +116,6 @@ export function rig(mesh: T.SkinnedMesh, hull: T.Group, walker: Walker) {
     hull.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(v(0, 1), slope))
     wheels.forEach((o, i) => (o.rotation.z = (i === 2 ? 1.6 : -0.65) * (t + phase * 1.7)))
     hull.updateMatrixWorld()
-    animateLegs()
+    animateLegs(state)
   }
 }

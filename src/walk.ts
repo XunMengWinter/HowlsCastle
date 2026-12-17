@@ -1,3 +1,4 @@
+import { overFlock } from './pasture/range.ts'
 import { shore, clearance } from './world.ts'
 import { v, ground, damp, sin, cos, PI, tau } from './math.ts'
 import { Flight } from './flight.ts'
@@ -8,6 +9,7 @@ import { joints } from './chassis.ts'
 export const stride = 3.25
 const yawPerStride = 0.87 * stride / 5.9
 export class Walker {
+  terrain = ground
   flight = new Flight()
   exploring = false
   warning = ''
@@ -22,7 +24,7 @@ export class Walker {
   private pauseCruise(blocked: boolean) {
     if (blocked && this.moving && !this.throttle) {
       this.moving = false
-      if (!this.contact) this.warning = '前方有建筑，转向后可继续'
+      if (!this.contact) this.warning = this.position.z < -30 && this.position.x < 0 ? '请绕开牧场的石墙和人群' : '前方有建筑，转向后可继续'
       this.contact = true
     }
   }
@@ -34,6 +36,10 @@ export class Walker {
       const travel = launch ? Math.abs(this.speed) * 5.9 / 2.15 / 4 : Math.abs(this.flight.velocity) / 4
       if (!launch && shore(this.position.x, this.position.z) < clearance + travel) {
         this.warning = '请到岸边降落'
+        return false
+      }
+      if (!launch && overFlock(this.position, travel)) {
+        this.warning = '羊群在脚下，请移到草坡空地'
         return false
       }
       if (!room(this.position, flyingRadius + travel)) {
@@ -58,7 +64,7 @@ export class Walker {
     home: ankle,
     // The rear pair pushes off last and meets the ground first.
     extension: i < 2 ? 0.14 : 0,
-    position: v(ankle.x, ground(ankle.x, ankle.z), ankle.z),
+    position: v(ankle.x, this.terrain(ankle.x, ankle.z), ankle.z),
     yaw: 0,
     startYaw: 0,
     goalYaw: 0,
@@ -66,12 +72,13 @@ export class Walker {
     goal: v(),
     swing: false,
   }))
-  reset(x: number, z: number, heading: number, moving: boolean, exploring = false) {
+  reset(x: number, z: number, heading: number, moving: boolean, exploring = false, terrain = ground) {
     Object.assign(this, new Walker())
+    this.terrain = terrain
     this.exploring = exploring
     this.moving = moving
     this.heading = heading
-    this.position.set(x, ground(x, z), z)
+    this.position.set(x, this.terrain(x, z), z)
     this.plantFeet()
   }
   private plantFeet() {
@@ -81,7 +88,7 @@ export class Walker {
       foot.yaw = a
       foot.position.set(this.position.x + x * cos(a) + z * sin(a), 0,
         this.position.z + z * cos(a) - x * sin(a))
-      foot.position.y = ground(foot.position.x, foot.position.z)
+      foot.position.y = this.terrain(foot.position.x, foot.position.z)
     }
   }
   step(dt: number, steer: number, boost: boolean, onLand: (p: ReturnType<typeof v>) => void) {
@@ -111,7 +118,7 @@ export class Walker {
         this.position.x = move.x
         this.position.z = move.z
         f.velocity = Math.sign(f.velocity) * Math.hypot(move.dx, move.dz) / dt
-        const minHeight = move.roof - ground(move.x, move.z)
+        const minHeight = move.roof - this.terrain(move.x, move.z)
         if (f.height < minHeight) {
           f.height = minHeight
           f.climb = Math.max(0, f.climb)
@@ -120,7 +127,7 @@ export class Walker {
         this.position.x += dx
         this.position.z += dz
       }
-      this.position.y = ground(this.position.x, this.position.z) + f.height
+      this.position.y = this.terrain(this.position.x, this.position.z) + f.height
       // Replace the last walking stance only once the legs are completely folded.
       if (f.tuck === 1) this.plantFeet()
       for (const foot of this.feet) {
@@ -152,7 +159,7 @@ export class Walker {
       this.position.z = nz
     } else this.speed = 0
     const drift = Math.atan2(-dz * Math.sign(this.speed), dx * Math.sign(this.speed))
-    this.position.y = ground(this.position.x, this.position.z)
+    this.position.y = this.terrain(this.position.x, this.position.z)
     this.phase += u
     this.lift *= Math.exp(-dt * 7)
     for (const foot of this.feet) {
@@ -177,7 +184,7 @@ export class Walker {
           0,
           this.position.z + z * cos(a) - x * sin(a) - travel * sin(drift + turn / 2),
         )
-        foot.goal.y = ground(foot.goal.x, foot.goal.z)
+        foot.goal.y = this.terrain(foot.goal.x, foot.goal.z)
       }
       const t = Math.min(1, p / 0.4)
       const progress = t * t * (3 - 2 * t)

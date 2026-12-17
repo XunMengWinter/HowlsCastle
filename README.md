@@ -8,6 +8,18 @@
 
 ![午后，四足城堡穿过风车村前的花海](screenshots/readme/meadow.jpg)
 
+## 山脊牧场
+
+![在探索中驾驶城堡登上山脊，按 J 从山谷回望](screenshots/pasture/explore.jpg)
+
+**自己开上山。** 进入探索，按 **M** 或点小地图，选择[「牧场指路」](screenshots/pasture/route.jpg)，点「继续旅行」。从风车村西边的羊形路牌转向北方，沿金色虚线驾驶。经过羊铃草地后继续上坡，在山脊停步。可从西坡回到出发地，也可经溪水上游前往石桥东岸。
+
+靠近两处地点时，按 **J** 或点「羊群近景」「山脊远眺」。仍可操纵同一座城堡，按 **H** 隐藏界面，再按 **J** 回到跟随。羊群会抬头避让，开启声音后能听到羊铃。两处足迹都要在地面取得，飞行时可在羊群东侧的空地降落。足迹单独存入原旅行记录，四区地标、邮票和明信片的总数不变。
+
+**单独观景。** 随时按 **G** 或在视角菜单选择「山脊牧场」，暂停当前旅程，观看 [24 秒循环镜头](screenshots/pasture/shot.jpg)。轻触或移动鼠标显示控制栏，拖动取景，滚轮或双指缩放。按 **C** 切换原构图、[全景](screenshots/pasture/wide.jpg)和[羊群近景](screenshots/pasture/flock.jpg)，P 或空格暂停，R 重看，G 或 Esc 回到原处。
+
+本地启动后也可直接访问 [山脊牧场](http://localhost:5173/#pasture)，或在构建后双击根目录的 **山脊牧场.html**。详见[场景制作与验证记录](docs/pasture.md)。
+
 ## 开放世界 V2 进度
 
 [阶段计划](docs/PRD-open-world-exploration-v2.md) · [风车村模型和修复对照](docs/village-models.md) · [水晶湖泊六个模型](docs/lake-models.md) · [V2 本地验收](docs/v2-validation.md)
@@ -33,7 +45,7 @@ npm run dev
 npm run build
 ```
 
-构建完成后，双击项目根目录的 **哈尔的移动城堡.html** 即可离线体验。这个文件内嵌模型、纹理、样式和程序，可以单独复制。构建还会生成适合部署在站点根路径的 `dist/` 目录。两种输出均由本地构建生成。
+构建完成后，双击项目根目录的 **哈尔的移动城堡.html** 从原观赏模式进入，或双击 **山脊牧场.html** 从山脊镜头进入。两个文件各自包含完整模型、纹理、样式和程序，可以任选一个单独复制。构建还会生成适合部署在站点根路径的 `dist/` 目录。
 
 ## 探索之旅 · 陆空环游
 
@@ -90,6 +102,8 @@ npm run build
 | 加速、切换巡航 | 按住 Shift、按 P 或点底部行走或巡航按钮 |
 | 上升、下降 | 飞行时按 E / Q |
 | 花湖远眺、蓝顶码头、白石岬 | 探索中按 L 循环切换，或从视角菜单直接选择 |
+| 牧场探索 | M 选择「牧场指路」，到羊群或山脊附近后按 J 切换机位和跟随视角 |
+| 牧场观景 | G 进出，P 暂停，C 切换构图，R 重看，Esc 返回 |
 | 切换视角、返回城堡 | C 循环切换环绕、机械特写、电影、自由探索、驾驶跟随，R 返回环绕视角 |
 | 自由漫游 | WASD 移动，Q / E 下降或上升，左 Shift 加速。触屏使用方向键和拖动。此时只操控镜头，返回城堡后可继续驾驶 |
 | 探索入口、开关世界地图 | M，Esc 关闭地图 |
@@ -111,7 +125,10 @@ npm run build
 
 ## 开发与验证
 
-- `npm run build` 先做 TypeScript 检查，生成网站目录 `dist/` 和根目录离线单文件。网站版适合托管在站点根路径。
+- `npm run build` 先做 TypeScript 检查，生成网站目录 `dist/` 和根目录的两份离线 HTML。网站版适合托管在站点根路径。
+- `npm run check:range` 从空存档驾驶到羊铃草地和山脊，检查 J 机位、G 进出、起降、西坡返程与重载。截图与沿途坐标写入 `test-results/range/`。
+- `npm run check:pasture` 检查牧场观景动画、键鼠和触屏、退出恢复、重复进出、WebGL 恢复和两个断网入口。先执行构建。
+- `npm run render:pasture` 用本机 Chrome、FFmpeg 和 ffprobe 在 `test-results/pasture/` 导出 24 秒有声视频和开场图。
 - `npm run deploy` 执行类型检查与网站构建，并通过 `cf deploy ./dist` 发布到 Cloudflare Workers（配置见 [cloudflare.config.ts](cloudflare.config.ts)，缓存规则见 [public/_headers](public/_headers)）。
 - `npm run preview` 预览网站构建结果。
 - `npm test` 检查四档帧率下的行走、后退、起降、悬停和高度限制，用网页 GLB 验证两档翅膀的运动、蒙皮后的脚趾位置、关节旋转和伸展幅度。另测探索触发、迷雾、标记、重复开箱与存档恢复。`scripts/regions-test.mjs` 驱动步行与反向飞行两条路线，比较收集结果，检查水域、跨区和旧存档迁移。
@@ -123,7 +140,7 @@ npm run build
 - `npm run check:views` 拍摄四区地面、空中和近景。附加 `-- --matrix` 交叉检查四个时段和四种天气。输出在 `test-results/v2/`。
 - `npm run check:web` 检查已启动的本机预览和纹理请求。默认端口 4173，其他端口可用 `npm run check:web -- 4174`。
 - `npm run check:perf` 固定画质测量风车村、高空、密林和湖岸。单独运行 `npm run check:soak` 可连续飞行 15 分钟，每 30 秒将资源计数写入 `test-results/soak.json`。附加 `-- --high` 测试高空草丛剔除，输出到 `test-results/soak-high.json`。测帧率时避免同时跑长测或其他浏览器测试。
-- `npm run model:lake` 从本地六个湖区 GLB 生成 `public/lake.glb`。`npm run model:offline` 从城堡原始底色和云图生成 `assets/standalone/` 下的轻量纹理。两条命令均需 cwebp，常规构建无需运行。
+- `npm run model:lake` 从本地六个湖区 GLB 生成 `public/lake.glb`。`npm run model:offline` 从城堡原始底色、云图、湖区雪峰和牧场两张原图生成 `assets/standalone/` 下的轻量纹理。两条命令均需 cwebp，常规构建无需运行。
 - `npm run model:village` 用本次 Tripo 的五个原始 GLB 重新制作村庄。需要 cwebp 和本地 `设计资产/场景模型/Tripo原始模型/`。此命令会生成 `设计资产/场景模型/风车本体-修复.glb` 和 `public/village.glb`，不会重新导出城堡。原件和修复细节见[风车村模型接入说明](docs/village-models.md)。
 - `npm run model` 供持有本次 Tripo 原始 GLB 的开发者重新导出。需要安装 cwebp，并保留 `设计资产/tripo_convert_c4b34c17-9a86-4f3d-8701-c580283e8097.glb`。脚本会覆盖 `public/hull.glb`、`public/enamel.webp` 和 `public/enamel-8k.webp`。更换源模型时需重新测量腿座、窗户和烟囱位置。
 
@@ -151,7 +168,8 @@ npm run build
 | `public/lake.glb` | 船屋、码头、帆船、划艇、主岩、岸岩，内含 WebP | 内嵌同一份 GLB |
 | `public/enamel.webp` | 首屏 4K 底色贴图 | 内嵌 `assets/standalone/enamel.webp`，同为 4K |
 | `public/enamel-8k.webp` | 符合条件的桌面近景按需加载 | 不加载 |
-| `public/alpine.jpg` | 湖区雪山和云层全景 | 内嵌一份 |
+| `public/alpine.jpg` | 湖区雪山和云层全景 | 内嵌同尺寸 WebP |
+| `public/summits.jpg`、`public/pasture.jpg` | 探索进入牧场附近或首次按 G 时加载，两个模式共享 | 各内嵌一份同尺寸 WebP |
 | `public/clouds.jpg` | 加载画面、天空与环境反射共用 | 内嵌同尺寸 `assets/standalone/clouds.webp` |
 
 - 城堡原始 GLB 约 150 MiB，有 4,992,904 个三角面。导出时保留底盘和原模型的四条腿，锁定与机身相接的边缘，用 meshoptimizer 减面、量化并压缩。近景和远景机身分别有 259,992 和 61,380 个三角面，共用 52,000 个三角面的底盘和腿。
@@ -162,6 +180,7 @@ npm run build
 
 - `src/village.ts` 和 `src/landmarks.ts` 统一风车村、重复村庄与四区地标的位置和障碍范围。`src/collision.ts` 负责沿墙移动、起降净空和旧落脚点检查。
 - `src/world.ts` 定义四区路线、地标、宝箱与岸线。`src/regions.ts` 组装 `lake`、`harbour`、`grove`、`harvest` 等场景。`src/planting.ts` 合批绘制植被与建筑细节。
+- `src/pasture/range.ts` 定义牧场地形和三条道路，`directions.ts` 计算路口指引，`explore.ts` 负责探索中的农舍、牧羊人、羊群与云雾。`player.ts` 单独管理 G 键观景。
 - `src/revisit.ts` 定义四张明信片、时段条件与计时，`src/signals.ts` 绘制石碑和萤火。`src/stamps.ts` 与 `src/postcards.ts` 提供邮票和明信片插画。
 - `src/journey.ts` 独立管理探索规则、范围固定的迷雾和本地存档。`src/atlas.ts` 绘制小地图与世界地图，`src/travel.ts` 处理探索入口、地图操作、邮册和提示。
 - `src/flight.ts` 管理起降阶段、飞行速度、侧倾和振翅节奏。`src/wings.ts` 为两档机身共用的翼根和翼尖绑定骨骼，展开时保留背部连接处。
@@ -180,5 +199,5 @@ npm run build
 开发约定及验证流程见 [AGENTS.md](AGENTS.md)。提交画面或交互修改时，请附上相关视角的截图和验证环境。
 
 - 项目源码按 [Apache License 2.0](LICENSE) 开源。第三方依赖沿用各自的许可证。
-- 城堡模型和贴图由项目作者通过 Tripo 3D 制作，网页副本为 `public/hull.glb`、`public/enamel.webp` 和 `public/enamel-8k.webp`。项目作者提供的五份村庄模型、六份湖区模型分别制成 `public/village.glb` 和 `public/lake.glb`。森林、谷仓、麦田与明信片由本项目代码绘制。云层与湖区雪峰贴图由 AI 生成。模型、纹理与截图随项目提供，用于运行和展示本作品，源码许可不包含对这些美术素材的单独再授权。
+- 城堡模型和贴图由项目作者通过 Tripo 3D 制作，网页副本为 `public/hull.glb`、`public/enamel.webp` 和 `public/enamel-8k.webp`。项目作者提供的五份村庄模型、六份湖区模型分别制成 `public/village.glb` 和 `public/lake.glb`。森林、谷仓、麦田、牧场农舍、牧羊人、羊群与明信片由本项目代码绘制。云层、雪峰与牧场草地笔触由 AI 生成，见[牧场贴图及提示词](scripts/pasture-prompts.md)。模型、纹理与截图随项目提供，用于运行和展示本作品，源码许可不包含对这些美术素材的单独再授权。
 - 本项目是独立制作的同人作品，与原作权利方无官方关联。原作名称、形象及相关权益归各自权利人所有。

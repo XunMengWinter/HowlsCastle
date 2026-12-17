@@ -17,7 +17,7 @@ export async function lab(fixed = false, options = {}) {
         if (!id.endsWith('/src/main.ts')) return
         return code
           .replace('let t = 0,', `window.lab = {
-            walker, director, renderer, scene, journey, hud, env,
+            walker, director, renderer, scene, journey, hud, env, pasture,
             tick: (dt) => frame(prev + 1000 * dt), rewind: () => { t = 0 }
           }; let t = 0,`)
           .replace('if (t > 3 &&', fixed ? 'if (false &&' : 'if (t > 3 &&')
@@ -39,7 +39,7 @@ export async function lab(fixed = false, options = {}) {
       contentType: file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html',
       body: item.type === 'chunk' ? item.code : item.source,
     })
-    if (['hull.glb', 'village.glb', 'lake.glb', 'enamel.webp', 'enamel-8k.webp', 'clouds.jpg', 'alpine.jpg'].includes(file)) {
+    if (['hull.glb', 'village.glb', 'lake.glb', 'enamel.webp', 'enamel-8k.webp', 'clouds.jpg', 'alpine.jpg', 'summits.jpg', 'pasture.jpg'].includes(file)) {
       return route.fulfill({ path: resolve('public', file) })
     }
     return route.abort()

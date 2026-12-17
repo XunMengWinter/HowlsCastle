@@ -1,3 +1,5 @@
+import { atCrest, atFarm, crest, footprints, isCrestTarget, isFarmTarget, isPastureTarget,
+  type Footprint } from './pasture/range.ts'
 import { bellRange, cards, Revisit } from './revisit.ts'
 import { relocate, room } from './collision.ts'
 import type { Walker } from './walk.ts'
@@ -10,6 +12,7 @@ function blank() {
   return {
     version: 3, cards: [] as Region[], world: 'four-regions-1', seed: 789,
     safe: { x: 0, z: 0, heading: 0 },
+    pasture: [] as Footprint[],
     visited: [] as Region[], found: [] as Site[], opened: [] as Region[], completed: false,
     target: null as Point | null, fog: Array<number>(grid * grid).fill(0),
   }
@@ -52,6 +55,9 @@ function restore(raw: string): RecordData {
     data.version = ref.version
     data.cards = []
   }
+  // The two optional pasture stops never count towards the original eight sites.
+  if (data.pasture === undefined) data.pasture = []
+  if (!validIds(data.pasture, [...footprints])) throw Error('牧场足迹损坏')
   if (data.version !== ref.version || data.world !== ref.world ||
       !validIds(data.visited, regionIds) || !validIds(data.found, siteIds) || !validIds(data.opened, regionIds) ||
       !validIds(data.cards, regionIds) || !data.cards.every((id: Region) => data.opened.includes(id)) ||
@@ -212,9 +218,24 @@ export class Journey {
           this.checkCompletion()
         }
       }
-      if (this.data.target && distance({ x, z }, this.data.target) <= 15) {
+      if (this.data.target && !isPastureTarget(this.data.target) && distance({ x, z }, this.data.target) <= 15) {
         this.data.target = null
         events.push('已抵达目的地')
+      }
+    }
+    if (flight.stage === 'ground') {
+      const { pasture, target } = this.data
+      const stop = atCrest(p) && distance(p, crest) <= 15 ? 'crest' :
+        atFarm(p) ? 'flock' : null
+      if (stop) {
+        if (!pasture.includes(stop)) {
+          pasture.push(stop)
+          events.push((stop === 'crest' ? '山脊远眺' : '牧羊人的问候') + ' · 牧场足迹 ' + pasture.length + '/2')
+        }
+        if ((stop === 'crest' && isCrestTarget(target)) || (stop === 'flock' && isFarmTarget(target))) {
+          this.data.target = stop === 'flock' && !pasture.includes('crest') ? { ...crest } : null
+          if (!events.length) events.push('已抵达目的地')
+        }
       }
     }
     this.previous = { x: p.x, z: p.z }

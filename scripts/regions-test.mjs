@@ -2,7 +2,7 @@ import { landings } from './routes.mjs'
 import assert from 'node:assert/strict'
 import { Walker } from '../src/walk.ts'
 import { Journey } from '../src/journey.ts'
-import { sites, boxes, siteIds, regionIds, distance, grid, tile, shore, clearance, loop, roadDistance } from '../src/world.ts'
+import { sites, boxes, siteIds, regionIds, distance, grid, tile, shore, clearance, loop, paths, roadDistance } from '../src/world.ts'
 
 const empty = () => new Journey(() => { throw Error('no storage') })
 function travel(flying, fps) {
@@ -174,11 +174,11 @@ assert.equal(after.data.found.length, 8)
 console.log('Dwell, final landmark and one-time celebration passed.')
 
 // Compare indexed road queries with an independent full polyline scan.
-for (let x = -66; x <= 287; x += 2.25) {
-  for (let z = -41; z <= 237; z += 2.5) {
+for (let x = -104; x <= 287; x += 2.25) {
+  for (let z = -135; z <= 237; z += 2.5) {
     let best = 30
-    for (let i = 1; i < loop.length; i++) {
-      const a = loop[i - 1], b = loop[i]
+    for (const path of paths) for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1], b = path[i]
       const dx = b.x - a.x, dz = b.z - a.z
       const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)))
       best = Math.min(best, Math.hypot(x - a.x - t * dx, z - a.z - t * dz))
