@@ -1,9 +1,10 @@
 import { distance, paths, type Point } from '../world.ts'
 import { crest, isFarmTarget, waterMeadow } from './range.ts'
+import { descentEnd, returning, stations, stationTarget } from '../snow/terrain.ts'
 
 // Both entries, the crossing above the stream and the original loop share
-// junctions. Precompute the two sets of bearings once. This is guidance only:
-// it never writes position, heading, cruise state or simulated controls.
+// junctions. Precompute a shortest path tree for each destination. Guidance
+// never writes position, heading, cruise state or simulated controls.
 type Junction = Point & { links: Junction[] }
 const vertices = new Map<string, Junction>()
 const edges: { from: Junction, to: Junction, dx: number, dz: number, length: number }[] = []
@@ -40,11 +41,13 @@ function towards(goal: Point) {
   }
   return { cost, next }
 }
-const toMeadow = towards(waterMeadow), toCrest = towards(crest)
+const toMeadow = towards(waterMeadow), toCrest = towards(crest), back = towards(descentEnd)
+const north = { lodge: towards(stations.lodge), tarn: towards(stations.tarn), summit: towards(stations.summit) }
 
 export function pastureRoute(p: Point, target: Point): Point[] {
   if (distance(p, target) < 16) return [target]
-  const { cost, next } = isFarmTarget(target) ? toMeadow : toCrest
+  const station = stationTarget(target)
+  const { cost, next } = station ? north[station] : returning(target) ? back : isFarmTarget(target) ? toMeadow : toCrest
   let first: Junction | undefined
   let nearest = Infinity, x = 0, z = 0
   for (const { from, to, dx, dz, length } of edges) {

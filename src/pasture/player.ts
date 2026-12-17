@@ -161,7 +161,8 @@ export function pasturePlayer(
   controls.addEventListener('focusin', reveal)
   controls.onpointermove = reveal
   window.addEventListener('keydown', (e) => {
-    if (!active || e.metaKey || e.ctrlKey || e.altKey) return
+    if (!active || e.metaKey || e.ctrlKey || e.altKey || e.code === 'KeyK' ||
+      document.body.classList.contains('taking-photo')) return
     e.stopImmediatePropagation()
     if (e.code === 'Tab') {
       quiet = false

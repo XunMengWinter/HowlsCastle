@@ -1,5 +1,6 @@
 import type { RangeArt } from './pasture/explore'
 import { pastureWeight } from './pasture/range'
+import { snowLine } from './snow/terrain'
 import { sightline } from './planting'
 import { pier } from './landmarks'
 import { village } from './village'
@@ -125,8 +126,9 @@ function patch(ix: number, iz: number, mat: T.Material, active: boolean) {
     pollen = new T.Color(0x553025)
   for (let j = 0; j < 2950; j++) {
     const x = (ix + rand()) * 16,
-      z = (iz + rand()) * 16,
-      y = (active ? villageFloor(x, z, ground(x, z), true) : ground(x, z)) - 0.046
+      z = (iz + rand()) * 16
+    if (z < -125 && snowLine(x,z) > rand() * .72) continue
+    const y = (active ? villageFloor(x, z, ground(x, z), true) : ground(x, z)) - 0.046
     const pasture = active ? pastureWeight(x, z) : 0
     const verge = active ? roadDistance(x, z) : 30
     const lakeside = active && x > 134 && x < 242 && z > 15 && z < 114 && shore(x,z) < 9
@@ -271,14 +273,45 @@ function villageFloor(x: number, z: number, height: number, grass = false) {
   }
   return height
 }
+// The distant index uses every second vertex except along the four seams.
+// Boundary fans keep every metre on a shared edge, even against a near tile.
+const tileSize = 80
+const nearCount = tileSize * tileSize * 6
+let indices: Uint16Array | undefined
+function terrainIndex(geo: T.PlaneGeometry) {
+  if (!indices) {
+    const n = tileSize, stride = n + 1
+    const data = Array.from(geo.index!.array)
+    for (let z = 0; z < n; z += 2) for (let x = 0; x < n; x += 2) {
+      const a = z*stride+x, b = a+2*stride, c = b+2, d = a+2
+      if (x && z && x < n-2 && z < n-2) {
+        data.push(a,b,d, b,c,d)
+        continue
+      }
+      const rim = [a]
+      if (!x) rim.push(a+stride)
+      rim.push(b)
+      if (z === n-2) rim.push(b+1)
+      rim.push(c)
+      if (x === n-2) rim.push(d+stride)
+      rim.push(d)
+      if (!z) rim.push(a+1)
+      for (let i=0; i<rim.length; i++) data.push(a+stride+1,rim[i],rim[(i+1)%rim.length])
+    }
+    indices = new Uint16Array(data)
+  }
+  // The CPU array can be shared. Each chunk owns its GPU buffer lifetime.
+  geo.setIndex(new T.BufferAttribute(indices,1))
+}
 function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, active: boolean) {
   const group = new T.Group()
-  const size = 80,
-    n = 80
+  const size = tileSize,
+    n = tileSize
   const geo = new T.PlaneGeometry(size, size, n, n).rotateX(-Math.PI / 2)
   const p = geo.attributes.position,
     col = new T.Color(),
     colors = []
+  const alpine = new Float32Array(p.count * 2)
   const grassland = new T.Color(0xaec94d)
   const sand = new T.Color(0xd8b67b), gold = new T.Color(0xe2a437), shade = new T.Color(0x215745)
   for (let i = 0; i < p.count; i++) {
@@ -288,6 +321,7 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
     const bed = active ? T.MathUtils.smoothstep(streamBed(x, z), -0.5, 1.5) : 1
     p.setXYZ(i, x, T.MathUtils.lerp(-5.5, height, bed), z)
     tint(x, z, col)
+    alpine[2*i] = snowLine(x,z)
     if (active) {
       if (x > 35 && x < 108 && z > -54 && z < -13) {
         for (const pad of pads) {
@@ -307,13 +341,16 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
         col.lerp(sunlit, .4 * (1 - T.MathUtils.smoothstep(bank, 4, 14)))
         col.lerp(deep, 1 - T.MathUtils.smoothstep(bank, 0, 1.5))
       } else col.lerp(sand, 1 - T.MathUtils.smoothstep(bank, 0, 6))
-      col.lerp(sand, 1 - T.MathUtils.smoothstep(roadDistance(x, z) + hash(x, z) * 0.55, 1.9, 3.3))
+      const verge = roadDistance(x,z)
+      alpine[2*i+1] = verge
+      col.lerp(sand, 1 - T.MathUtils.smoothstep(verge + hash(x, z) * 0.55, 1.9, 3.3))
     }
     col.multiplyScalar(0.9 + 0.2 * hash(i, 100))
     colors.push(col.r, col.g, col.b)
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.computeVertexNormals()
+  terrainIndex(geo)
   const land = new T.Mesh(geo, mat)
   land.receiveShadow = true
   group.add(land)
@@ -333,7 +370,7 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
       {
         const w = h * (0.55 + rand() * 0.46)
         const color = rand()
-        if (active && (pastureWeight(a,b) > .07 || (a > -84 && a < 25 && b > -160 && b < 11) || (a > 37 && a < 105 && b > -50 && b < -14) || shore(a, b) < 8 || field(a, b) || roadDistance(a, b) < 13 || woodland(a, b) < 1)) continue
+        if (snowLine(a,b) > .05 || active && (pastureWeight(a,b) > .07 || (a > -84 && a < 25 && b > -160 && b < 11) || (a > 37 && a < 105 && b > -50 && b < -14) || shore(a, b) < 8 || field(a, b) || roadDistance(a, b) < 13 || woodland(a, b) < 1)) continue
         dummy.position.set(a, y - 0.64, b)
         dummy.scale.set(w, h, w)
         dummy.updateMatrix()
@@ -356,19 +393,58 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
     }
   }
   geo.setAttribute('canopy', new T.BufferAttribute(occlusion, 1))
+  geo.setAttribute('alpine', new T.BufferAttribute(alpine, 2))
   trees.count = j
   group.add(trees)
-  return { group, trees }
+  return { group, trees, geo, x: ix*size, z: iz*size }
 }
 export function meadow(scene: T.Scene, env: Atmos, art: RangeArt) {
+  const valley = { value: false }
   const field = plants(),
     mat = new T.MeshLambertMaterial({ vertexColors: true }),
+    frozen = new T.MeshLambertMaterial({ vertexColors: true }),
     forest = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
-  mat.onBeforeCompile = (s) => {
+  // Keep the ice, snow and scenic skyline branch out of the southern
+  // shader entirely. The lake also renders the meadow in its reflection.
+  const terrain = (s: T.WebGLProgramParametersWithUniforms, alpine: boolean) => {
     cloudShadow(s)
     s.uniforms.wet = wet
     s.uniforms.brush = art.brush
     s.uniforms.paintMix = art.amount
+    s.uniforms.valleyFrame = valley
+    if (alpine) s.fragmentShader = 'uniform bool valleyFrame; varying vec2 frostLine;\n' + s.fragmentShader.replace('if(snow>.005){', `
+      if(valleyFrame && p.y< -120.) discard;
+      if(frostLine.x>.0001) {
+        if(exploring>.5) {
+          vec2 cabin=max(abs(p-vec2(-14.,-197.))-vec2(6.8,4.6),vec2(0.));
+          shade*=.39+.61*smoothstep(.03,4.5,length(cabin));
+          shade*=.45+.55*smoothstep(4.,8.4,length(p-vec2(6.,-414.)));
+        }
+        float powder=smoothstep(.14,.92,frostLine.x+.38*(grain(p*.18)-.5)+.11*flecks);
+        float drift=grain(p*vec2(.13,.43)+band)*.67+grain(p*.056)*.33;
+        vec3 floe=mix(vec3(.50,.68,.84),vec3(.97,.99,1.),smoothstep(.16,.81,drift));
+        if(exploring>.5) {
+          float verge=frostLine.y+.32*flecks+.54*(drift-.5);
+          float path=(1.-smoothstep(2.1,3.6,verge));
+          float line=1.-smoothstep(.11,.35,abs(verge-1.42));
+          floe=mix(floe,vec3(.33,.46,.62),path*(.64+.33*line));
+        }
+        if(p.y< -239. && p.y> -299. && p.x> -9. && p.x<67.) {
+          vec2 q=p-vec2(29.,-269.);
+          float bank=length((q+vec2(1.31*sin(q.y*.24),1.6*sin(q.x*.17)))/vec2(32.,23.));
+          float cover=1.-smoothstep(.86,1.,bank+.065*(drift-.5));
+          float vein=abs(fract(q.x*.053+q.y*.107+.44*grain(p*.21))-.5);
+          float mirror=pow(1.-max(0.,normalize(cameraPosition-posWS).y),3.);
+          float shine=sin(q.y*2.2+.3*q.x+grain(p*.5)*5.+time*.57);
+          vec3 glass=mix(vec3(.035,.31,.56),vec3(.30,.86,.97),.22*drift+.71*bank);
+          glass+=.078*smoothstep(.78,.99,shine)+.22*(1.-smoothstep(.002,.014,vein));
+          glass+=vec3(.39,.32,.25)*mirror;
+          floe=mix(floe,glass,cover);
+        }
+        diffuseColor.rgb=mix(diffuseColor.rgb,floe,powder);
+        flecks*=1.-.82*powder;
+      }
+      if(snow>.005){`)
     s.fragmentShader = 'uniform sampler2D brush; uniform float paintMix,wet;\n' + s.fragmentShader
     s.fragmentShader = s.fragmentShader.replace('float flecks=', `
       if(exploring>.5 && paintMix>.001 && p.x<34. && p.x>-105. && p.y< -8. && p.y> -166.) {
@@ -396,21 +472,29 @@ export function meadow(scene: T.Scene, env: Atmos, art: RangeArt) {
       float flecks=`)
     s.vertexShader =
       'attribute float canopy; uniform vec3 anchor;\n' +
+      (alpine ? 'attribute vec2 alpine; varying vec2 frostLine;\n' : '') +
       s.vertexShader.replace(
         '#include <color_vertex>',
         `
      #include <color_vertex>
+     ${alpine ? 'frostLine=alpine;' : ''}
      float fade=smoothstep(19.,43.,distance(position.xz,anchor.xz))*smoothstep(7.,23.,distance(position.xz,cameraPosition.xz));
      vColor.rgb*=1.-canopy*fade;
    `,
       )
   }
+  mat.onBeforeCompile = s => terrain(s, false)
+  frozen.onBeforeCompile = s => terrain(s, true)
   const focus = { value: v() }
   forest.onBeforeCompile = (s) => sightline(s, focus)
   const grass = new Map<string, T.Mesh>(),
     tiles = new Map<string, ReturnType<typeof landscape>>()
   let old = ''
-  return (cam: T.Vector3, t: number, castle: T.Vector3, steps: { position: T.Vector3 }[], flight: Flight, active: boolean) => {
+  return (cam: T.Vector3, t: number, castle: T.Vector3, steps: { position: T.Vector3 }[], flight: Flight,
+    active: boolean, framed = false, print = false) => {
+    // The valley telephoto view uses the original painted skyline beyond
+    // the pass. All interactive surfaces up to the crest remain live.
+    valley.value = framed
     exploring.value = +active
     snow.value = env.snow
     wet.value = env.rain
@@ -435,6 +519,7 @@ export function meadow(scene: T.Scene, env: Atmos, art: RangeArt) {
       for (let i = a - 3; !high && i <= a + 3; i++)
         for (let j = b - 3; j <= b + 3; j++) {
           if ((i - a) ** 2 + (j - b) ** 2 > 13) continue
+          if (j <= -14 && j >= -32 && i >= -8 && i <= 18) continue
           const key = i + ',' + j + ':' + active
           keep.add(key)
           if (!grass.has(key)) {
@@ -451,14 +536,14 @@ export function meadow(scene: T.Scene, env: Atmos, art: RangeArt) {
         }
       })
       keep.clear()
-      const x = Math.round(cam.x / 80),
-        z = Math.round(cam.z / 80)
+      const x = Math.round(cam.x / tileSize),
+        z = Math.round(cam.z / tileSize)
       for (let i = x - 3; i <= x + 3; i++)
         for (let j = z - 3; j <= z + 3; j++) {
           const key = i + ',' + j + ':' + active
           keep.add(key)
           if (!tiles.has(key)) {
-            const m = landscape(i, j, mat, forest, active)
+            const m = landscape(i, j, j <= -2 && j >= -9 ? frozen : mat, forest, active)
             tiles.set(key, m)
             scene.add(m.group)
           }
@@ -471,6 +556,10 @@ export function meadow(scene: T.Scene, env: Atmos, art: RangeArt) {
           tiles.delete(key)
         }
       })
+    }
+    for (const {geo,x,z} of tiles.values()) {
+      const near = print || framed || (x-cam.x)**2+(z-cam.z)**2 < 166**2
+      geo.setDrawRange(near ? 0 : nearCount, near ? nearCount : geo.index!.count-nearCount)
     }
     // A camera can move within one tile without any chunk being recycled.
     for (const patch of grass.values()) {

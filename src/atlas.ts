@@ -1,32 +1,38 @@
 import { pastureRoute } from './pasture/directions'
+import { alpineTarget, ascent, crags, iceRadius, snowLine, stationIds, stations, stationTarget,
+  type Station } from './snow/terrain'
 import { crest, crestTrail, isFarmTarget, isPastureTarget, pastureWeight, waterMeadow } from './pasture/range'
 import { vicinity } from './revisit'
 import type { Journey } from './journey'
-import { area, grid, inside, tile, field, woodland, shore, paths, regions, sites, nearestSite,
+import { area, cell, grid, rows, north, inside, tile, field, woodland, shore, paths, regions, sites, wayHome,
   siteIds, regionIds, type Point, type Site } from './world'
 import { clamp, ground, noise, random, tau } from './math'
 import type { Walker } from './walk'
 
 const symbols = { village: '✣', bridge: '∩', dock: '⚓', cape: '▲', oak: '♣', gate: '✦', barn: '⌂', scarecrow: '✳' }
 const side = area.radius * 2
-const left = area.x - area.radius, top = area.z - area.radius
+const left = area.x - area.radius, top = north, span = rows*cell
 const stops = [[waterMeadow, 'flock', '羊铃草地'], [crest, 'crest', '山脊牧场']] as const
 
 // Bake a north-up relief from the same hills as the 3D meadow. Keep the
 // unrevealed layer muted and free of icons, roads and treasure locations.
 function terrain() {
   const map = document.createElement('canvas')
-  map.width = map.height = side * 2
+  map.width = side * 2
+  map.height = span * 2
   const c = map.getContext('2d')!
   const rand = random(789)
   c.scale(2, 2)
   for (let i = 0; i < side; i++) {
-    for (let j = 0; j < side; j++) {
+    for (let j = 0; j < span; j++) {
       const x = left + i, z = top + j
       const h = ground(x, z)
       const light = 65 + h * 1.8 + 12 * (ground(x + 1, z + 1) - h) + rand() * 4
       const bank = shore(x, z)
-      c.fillStyle = bank < 0 ? (bank < -5 ? '#368ba4' : '#62b9b0') :
+      const ice = snowLine(x,z)
+      c.fillStyle = ice > .1 ? iceRadius(x,z) < 1 ? '#60b4c8' :
+        'hsl(197,31%,' + (47 + ice*18 + h*.31 + rand()*6 + 19*(ground(x+1,z+1)-h)) + '%)' :
+        bank < 0 ? (bank < -5 ? '#368ba4' : '#62b9b0') :
         bank < 3 ? (x > 134 && z > 15 ? '#a9cd71' : '#e6d396') : field(x, z) ? (i % 3 ? '#dbac50' : '#eac467') :
         woodland(x, z) < 1 ? '#548368' : 'hsl(' + (90 - h * 2) + ',34%,' + light + '%)'
       c.fillRect(i, j, 1, 1)
@@ -37,8 +43,24 @@ function terrain() {
     }
   }
   c.translate(-left, -top)
-  for (let i = 0; i < 2300; i++) {
-    const x = left + rand() * side, z = top + rand() * side
+  for (const [x,z,r] of crags) {
+    c.fillStyle = '#3f657966'
+    c.beginPath()
+    c.moveTo(x-r,z+r*.72)
+    c.lineTo(x,z-r*.83)
+    c.lineTo(x+r,z+r*.72)
+    c.fill()
+    c.fillStyle = '#ffffffc9'
+    c.beginPath()
+    c.moveTo(x-r*.5,z-r*.055)
+    c.lineTo(x,z-r*.83)
+    c.lineTo(x+r*.55,z)
+    c.lineTo(x,z-r*.21)
+    c.fill()
+  }
+  for (let i = 0; i < 3500; i++) {
+    const x = left + rand() * side, z = top + rand() * span
+    if (z < -220) continue
     if (pastureWeight(x, z) > .05 || field(x, z) || shore(x, z) < 5 || (woodland(x, z) > 1 && noise(x / 23, z / 23) < 0.66)) continue
     c.fillStyle = '#31594b76'
     c.beginPath()
@@ -60,7 +82,8 @@ function terrain() {
   c.lineWidth = 2.2
   c.stroke()
   const fog = document.createElement('canvas')
-  fog.width = fog.height = map.width
+  fog.width = map.width
+  fog.height = map.height
   const f = fog.getContext('2d')!
   f.fillStyle = '#687e75'
   f.fillRect(0, 0, fog.width, fog.height)
@@ -74,7 +97,8 @@ function terrain() {
     f.fillRect(rand() * fog.width, rand() * fog.height, 1.5, 1.5)
   }
   const layer = document.createElement('canvas')
-  layer.width = layer.height = map.width
+  layer.width = map.width
+  layer.height = map.height
   const g = layer.getContext('2d')!
   return (data: number[]) => {
     g.globalCompositeOperation = 'source-over'
@@ -110,6 +134,10 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
     const { x, z } = tile(site)
     return isPastureTarget(j.data.target) || j.data.pasture.includes(id) || j.data.fog[z * grid + x]
   }
+  const knownStation = (id: Station) => {
+    const { x, z } = tile(stations[id])
+    return alpineTarget(j.data.target) || j.data.snow.includes(id) || j.data.fog[z * grid + x]
+  }
   function draw(small = false) {
     if (version !== j.fogVersion) {
       bake ??= terrain()
@@ -132,20 +160,24 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
     const Z = (z: number) => (z - center.z) * k
     c.fillStyle = '#405b55'
     c.fillRect(-width / 2, -height / 2, width, height)
-    c.drawImage(layer, X(left), Z(top), side * k, side * k)
+    c.drawImage(layer, X(left), Z(top), side * k, span * k)
     if (!small) {
       c.strokeStyle = '#f8e9bb33'
       c.lineWidth = 1
       for (let i = 0; i <= 8; i++) {
         c.beginPath()
         c.moveTo(X(left + i * side / 8), Z(top))
-        c.lineTo(X(left + i * side / 8), Z(top + side))
-        c.moveTo(X(left), Z(top + i * side / 8))
-        c.lineTo(X(left + side), Z(top + i * side / 8))
+        c.lineTo(X(left + i * side / 8), Z(top + span))
+        c.stroke()
+      }
+      for (let z = top + span; z >= top; z -= side / 8) {
+        c.beginPath()
+        c.moveTo(X(left), Z(z))
+        c.lineTo(X(left + side), Z(z))
         c.stroke()
       }
       c.strokeStyle = '#f9e6a085'
-      c.strokeRect(X(left), Z(top), side * k, side * k)
+      c.strokeRect(X(left), Z(top), side * k, span * k)
     }
     const label = (text: string, x: number, z: number) => {
       c.font = k < 1 ? 'bold 11px "Songti SC",serif' : 'bold 14px "Songti SC",serif'
@@ -197,7 +229,7 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
         pin.style.top = y + 'px'
       }
     }
-    const navigating = isPastureTarget(j.data.target)
+    const navigating = isPastureTarget(j.data.target) || alpineTarget(j.data.target)
     const guide = navigating ? (w.flight.airborne ? [j.data.target!] : pastureRoute(w.position, j.data.target!)) : []
     if (navigating) {
       c.save()
@@ -210,7 +242,34 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
       if (isFarmTarget(j.data.target) && !j.data.pasture.includes('crest')) {
         for (const p of crestTrail.slice(crestTrail.indexOf(waterMeadow) + 1)) c.lineTo(X(p.x), Z(p.z))
       }
+      const station = stationTarget(j.data.target)
+      if (station && !j.data.snow.includes('summit')) {
+        for (const p of ascent.slice(ascent.indexOf(stations[station]) + 1)) c.lineTo(X(p.x), Z(p.z))
+      }
       c.stroke()
+      c.restore()
+    }
+    for (const id of stationIds) {
+      if (!knownStation(id)) continue
+      const site = stations[id], x = X(site.x), z = Z(site.z)
+      const found = j.data.snow.includes(id)
+      c.save()
+      c.translate(x,z)
+      if (small) c.scale(.6,.6)
+      c.beginPath()
+      c.moveTo(0,-11); c.lineTo(11,8); c.lineTo(-11,8); c.closePath()
+      c.fillStyle = found ? '#c74d36' : '#21485c'
+      c.strokeStyle = found ? '#ffdfa3' : '#f8fcff'
+      c.lineWidth = 2
+      c.fill()
+      c.stroke()
+      if (!small) {
+        c.font = 'bold 11px sans-serif'
+        c.textAlign = 'center'
+        c.fillStyle = '#fff'
+        c.fillText(found ? '✓' : String(stationIds.indexOf(id)+1), 0, 5)
+        label(site.name, 45, 5)
+      }
       c.restore()
     }
     for (const stop of stops) {
@@ -234,7 +293,7 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
       }
     }
     const current = j.data.target
-    const target = !inside(w.position) ? sites[nearestSite(w.position)] :
+    const target = !inside(w.position) ? wayHome(w.position) :
       current && navigating && small && !w.flight.airborne ? guide[0] : current
     if (target && (!navigating || small)) {
       let x = X(target.x), z = Z(target.z)
@@ -282,10 +341,10 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
   }
   function transform(before: Point, after: Point, factor: number) {
     const k = scale()
-    zoom = clamp(zoom * factor, 0.75, 6)
+    zoom = clamp(zoom * factor, 0.28, 6)
     const limit = Math.max(side, Math.abs(w.position.x), Math.abs(w.position.z))
     focus.x = clamp(focus.x + before.x / k - after.x / scale(), -limit, limit + area.x)
-    focus.z = clamp(focus.z + before.z / k - after.z / scale(), -limit, limit)
+    focus.z = clamp(focus.z + before.z / k - after.z / scale(), Math.min(top,-limit), limit)
     draw()
   }
   canvas.onwheel = (e) => {
@@ -318,7 +377,10 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
     const hit = siteIds.find((id) => known(id) && Math.hypot(p.x - sites[id].x, p.z - sites[id].z) * scale() < 15)
     const stop = stops.find(item => knownStop(item) &&
       Math.hypot(p.x - item[0].x, p.z - item[0].z) * scale() < 13)
-    if (stop) onMark(stop[0])
+    const station = stationIds.find(id => knownStation(id) &&
+      Math.hypot(p.x - stations[id].x, p.z - stations[id].z) * scale() < 13)
+    if (station) onMark(stations[station])
+    else if (stop) onMark(stop[0])
     else if (hit) onMark(sites[hit])
     else if (inside(p)) onMark(p)
     draw()
@@ -329,23 +391,28 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
   }
   return {
     draw,
-    showPasture() {
+    showTrail() {
       tap = null
       pointers.clear()
       const route = [w.position, crest, waterMeadow, ...pastureRoute(w.position, j.data.target ?? crest)]
+      if (alpineTarget(j.data.target)) route.push(...ascent)
       const xs = route.map(p => p.x), zs = route.map(p => p.z)
       const x0 = Math.min(-62, ...xs), x1 = Math.max(72, ...xs)
       const z0 = Math.min(-110, ...zs), z1 = Math.max(18, ...zs)
       focus = { x: (x0+x1)/2, z: (z0+z1)/2 }
       zoom = 1
       const k = scale()
-      zoom = clamp(Math.min((canvas.clientWidth-76)/(x1-x0), (canvas.clientHeight-84)/(z1-z0))/k, .56, 1.86)
+      const narrow = canvas.clientWidth < 420
+      const padding = narrow ? 122 : canvas.clientHeight < 230 ? 53 : 90
+      zoom = clamp(Math.min((canvas.clientWidth-86)/(x1-x0), (canvas.clientHeight-padding)/(z1-z0))/k, .28, 1.86)
+      if (side*scale() < canvas.clientWidth-80) focus.x = area.x
       draw()
     },
     center(castle = false) {
       tap = null
       pointers.clear()
-      focus = castle ? { x: w.position.x, z: w.position.z } : { ...area }
+      focus = castle ? { x: w.position.x, z: w.position.z } :
+        w.position.z < -120 ? { x: 54, z: -265 } : { ...area }
       zoom = castle ? 2 : 1
       draw()
     },

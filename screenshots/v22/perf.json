@@ -1,0 +1,281 @@
+{
+  "baseline": "9a7a040",
+  "runs": {
+    "base": [
+      [
+        {
+          "name": "village",
+          "fps": 59.98,
+          "p95": 19.2,
+          "triangles": 937534,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 59.88,
+          "p95": 19,
+          "triangles": 821046,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 59.99,
+          "p95": 19.3,
+          "triangles": 1066018,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 59.98,
+          "p95": 19.6,
+          "triangles": 1255012,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "village",
+          "fps": 60,
+          "p95": 18.4,
+          "triangles": 938668,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 59.88,
+          "p95": 18.4,
+          "triangles": 821037,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 59.99,
+          "p95": 18.5,
+          "triangles": 1066018,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 60,
+          "p95": 18.3,
+          "triangles": 1255016,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "village",
+          "fps": 60.01,
+          "p95": 18.3,
+          "triangles": 938668,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 59.87,
+          "p95": 18.7,
+          "triangles": 821045,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 59.99,
+          "p95": 18.6,
+          "triangles": 1066018,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 60,
+          "p95": 18.2,
+          "triangles": 1255016,
+          "width": 960
+        }
+      ]
+    ],
+    "world": [
+      [
+        {
+          "name": "village",
+          "fps": 59.99,
+          "p95": 18.5,
+          "triangles": 876748,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 59.88,
+          "p95": 19.5,
+          "triangles": 755650,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 59.99,
+          "p95": 18.9,
+          "triangles": 983866,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 59.99,
+          "p95": 18.8,
+          "triangles": 1054200,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "village",
+          "fps": 60,
+          "p95": 18.4,
+          "triangles": 876727,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 59.87,
+          "p95": 18.4,
+          "triangles": 755650,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 60,
+          "p95": 18.6,
+          "triangles": 983866,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 59.99,
+          "p95": 18,
+          "triangles": 1054200,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "village",
+          "fps": 60,
+          "p95": 18.3,
+          "triangles": 876748,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 59.89,
+          "p95": 18.5,
+          "triangles": 755643,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 60,
+          "p95": 18.3,
+          "triangles": 983866,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 59.99,
+          "p95": 17.5,
+          "triangles": 1054200,
+          "width": 960
+        }
+      ]
+    ],
+    "snow": [
+      [
+        {
+          "name": "lodge",
+          "fps": 59.99,
+          "p95": 19.3,
+          "triangles": 801884,
+          "width": 960
+        },
+        {
+          "name": "tarn",
+          "fps": 60.01,
+          "p95": 18.4,
+          "triangles": 621255,
+          "width": 960
+        },
+        {
+          "name": "summit",
+          "fps": 60,
+          "p95": 18.5,
+          "triangles": 589625,
+          "width": 960
+        },
+        {
+          "name": "descent",
+          "fps": 59.87,
+          "p95": 18.4,
+          "triangles": 1178942,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "lodge",
+          "fps": 60,
+          "p95": 18.5,
+          "triangles": 801884,
+          "width": 960
+        },
+        {
+          "name": "tarn",
+          "fps": 60.01,
+          "p95": 18.3,
+          "triangles": 621255,
+          "width": 960
+        },
+        {
+          "name": "summit",
+          "fps": 60,
+          "p95": 18.5,
+          "triangles": 589625,
+          "width": 960
+        },
+        {
+          "name": "descent",
+          "fps": 59.88,
+          "p95": 18.6,
+          "triangles": 1178882,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "lodge",
+          "fps": 60,
+          "p95": 18.5,
+          "triangles": 801884,
+          "width": 960
+        },
+        {
+          "name": "tarn",
+          "fps": 60,
+          "p95": 18.2,
+          "triangles": 621255,
+          "width": 960
+        },
+        {
+          "name": "summit",
+          "fps": 60.01,
+          "p95": 18.4,
+          "triangles": 589625,
+          "width": 960
+        },
+        {
+          "name": "descent",
+          "fps": 59.88,
+          "p95": 18.7,
+          "triangles": 1178906,
+          "width": 960
+        }
+      ]
+    ]
+  }
+}

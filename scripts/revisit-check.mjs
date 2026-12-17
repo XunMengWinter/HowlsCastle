@@ -57,12 +57,12 @@ const reload = async () => {
 try {
   // A real version 2 record, with an occupied landing at the new harbour.
   const old = await p.evaluate(({ slot, regionIds, siteIds, boathouse }) => {
-    const { cards: removed, ...data } = window.lab.journey.data
+    const { cards, snow, north, pasture, ...data } = window.lab.journey.data
     Object.assign(data, {
-      version: 2, completed: true, visited: regionIds, found: siteIds, opened: regionIds,
+      world: 'four-regions-1', version: 2, fog: Array(96*96).fill(1),
+      completed: true, visited: regionIds, found: siteIds, opened: regionIds,
       safe: { x: boathouse.x, z: boathouse.z, heading: -.22 }, target: { x: 24, z: -4 },
     })
-    data.fog.fill(1)
     localStorage.setItem(slot, JSON.stringify(data))
     return data
   }, { slot, regionIds, siteIds, boathouse })
@@ -73,6 +73,9 @@ try {
   await advance()
   const migrated = await read()
   assert(migrated.completed && migrated.version === 3)
+  assert.equal(migrated.world, 'four-regions-2')
+  assert.deepEqual(migrated.fog.slice(-old.fog.length),old.fog)
+  assert(migrated.fog.slice(0,-old.fog.length).every(v=>v===0))
   assert.deepEqual(migrated.target, old.target)
   assert.deepEqual(migrated.cards, [])
   assert(await p.locator('#announcement').evaluate((el) => el.textContent.includes('落脚点已调整')))

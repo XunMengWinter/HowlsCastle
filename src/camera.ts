@@ -1,11 +1,12 @@
 import { atCrest, atFarm, valleyEye } from './pasture/range'
+import { stationAt, stations, type Station } from './snow/terrain'
 import { PerspectiveCamera, Vector2, Raycaster, Group } from 'three'
 import { v, cos, sin, ground, clamp } from './math'
 import type { Walker } from './walk'
 export class Director {
   mode = 0
   lakeView = -1
-  ridge: false | 'crest' | 'flock' = false
+  ridge: false | 'crest' | 'flock' | Station = false
   private ridgeZoom = 1
   az = 0.89
   tilt = -0.085
@@ -152,11 +153,29 @@ export class Director {
     if (!w.exploring || w.flight.height >= 16) return false
     if (atCrest(w.position)) return 'crest' as const
     if (atFarm(w.position) && w.flight.height < 5) return 'flock' as const
-    return false
+    return stationAt(w.position, 19) ?? false
   }
   private frameRidge() {
     const { cam, walker: w } = this
     const aspect = cam.aspect
+    if (this.ridge && this.ridge !== 'crest' && this.ridge !== 'flock') {
+      const lookout = this.ridge
+      const site = stations[lookout]
+      const [x, height, z, dx, dz] = lookout === 'lodge' ? [-9, 10, -144, -13, -2] :
+        lookout === 'tarn' ? [40, 18, -229, 15, -1] : [-8, 12, -360, -9, -6]
+      cam.position.set(x, ground(site.x,site.z) + height, z)
+      this.target.set(site.x + dx + .42*(w.position.x-site.x), w.position.y + 8,
+        site.z + dz + .42*(w.position.z-site.z))
+      // Hold a minimum horizontal field on narrow screens so both the
+      // architecture and the player's moving castle fit in the shot.
+      const gap = Math.hypot(w.position.x-site.x, w.position.z-site.z)
+      const field = Math.max(.341, ((lookout === 'tarn' ? .428 : .487) + gap*.006) / aspect)
+      cam.fov = clamp(2*Math.atan(field/this.ridgeZoom)*180/Math.PI, 22, 113)
+      cam.lookAt(this.target)
+      cam.updateProjectionMatrix()
+      this.angle = Math.atan2(x-this.target.x, z-this.target.z)
+      return
+    }
     if (this.ridge === 'flock') {
       // Retreat from the player if they drive towards the valley camera.
       const side = clamp((w.position.x + 16) / 17, -1, 1)
@@ -234,7 +253,7 @@ export class Director {
         .addScaledVector(f, fwd * speed)
         .addScaledVector(v(cos(this.az), 0, -sin(this.az)), side * speed)
       this.free.y += (+keys.has('KeyE') - +keys.has('KeyQ')) * speed
-      this.free.y = clamp(this.free.y, ground(this.free.x, this.free.z) + 1.38, 120)
+      this.free.y = clamp(this.free.y, ground(this.free.x, this.free.z) + 1.38, 210)
       dest.copy(this.free)
       aim.copy(dest).addScaledVector(f, 30)
     } else {

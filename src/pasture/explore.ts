@@ -150,7 +150,7 @@ export function farmRange(scene: T.Scene, sound: Soundscape) {
   function update(active: boolean, w: Walker, cam: T.Camera, t: number, dt: number, env: Atmos) {
     const proximity = Math.min(distance(cam.position, keeper), distance(w.position, keeper))
     range.visible = active && proximity < 202
-    if (!range.visible) return
+    if (!range.visible && (!active || Math.min(cam.position.z,w.position.z) > -105)) return
     if (!art.peaks.value && t >= retryAfter) {
       retryAfter = Infinity
       pastureArt().then(({ peaks, paint }) => {
@@ -162,6 +162,7 @@ export function farmRange(scene: T.Scene, sound: Soundscape) {
       })
     }
     if (art.peaks.value) art.amount.value = damp(art.amount.value, 1, 3, dt)
+    if (!range.visible) return
     const d = distance(w.position, keeper)
     if (proximity < 132) {
       herd.visible = human.visible = true

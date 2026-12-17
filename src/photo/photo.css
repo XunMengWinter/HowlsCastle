@@ -1,0 +1,115 @@
+body.taking-photo :is(#hud, #hide, #toast, #pasture) { display: none; }
+#photo-open { color: var(--gold); }
+#photo {
+  --bronze: #ffdfa1;
+  --finder: #102c31df;
+  --rim: 1px solid #ffd79280;
+  --pad: max(16px, 2.6vh, env(safe-area-inset-top));
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  cursor: default;
+  font-variant-numeric: tabular-nums;
+}
+#viewfinder, #thirds { position: absolute; inset: 0; outline: 0; cursor: crosshair; }
+#viewfinder:active { cursor: grabbing; }
+#thirds, #focal-mark { pointer-events: none; }
+#thirds { background: linear-gradient(90deg,#fff9 1px, transparent 1px) 0 0 / calc(100% / 3) 100%,
+  linear-gradient(#fff9 1px, transparent 1px) 0 0 / 100% calc(100% / 3); opacity: .65; }
+#focal-mark {
+  position: absolute;
+  width: 54px;
+  height: 54px;
+  translate: -50% -50%;
+  border: 1.6px solid var(--bronze);
+  box-shadow: 0 0 2px #10292e88;
+  border-radius: 6px;
+}
+#focal-mark:before, #focal-mark:after {
+  content: ''; position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  width: 10px; height: 1px; background: var(--bronze);
+}
+#focal-mark:after { rotate: 90deg; }
+#photo-head {
+  position: absolute; left: var(--edge); right: var(--edge); top: var(--pad);
+  display: flex; align-items: center; justify-content: space-between; pointer-events: none;
+}
+#photo-title { display: grid; text-shadow: 0 1px 5px #122430, 0 0 18px #0a1a1e88; }
+#photo-title b { letter-spacing: .16em; font: bold 23px var(--font); }
+#photo-place { font-size: 12px; letter-spacing: .18em; margin-top: 5px; }
+#photo-tools, #photo-glass, #photo-tip, #print-status {
+  display: flex; align-items: center;
+  background: var(--finder);
+  border: var(--rim);
+  box-shadow: 0 5px 25px #0f1b2728;
+  backdrop-filter: blur(15px);
+  border-radius: 38px;
+}
+#photo-tools { pointer-events: auto; padding: 3px; }
+#photo-tools button { height: 38px; min-width: 41px; border-radius: 24px; }
+#photo-tools #photo-pan { font-size: 13px; padding: 0 14px; }
+#photo-tools svg { width: 19px; }
+#photo-tools button:is(:hover,[aria-pressed=true]) { background: #fff6d815; color: var(--bronze); }
+#photo-close { color: var(--bronze); }
+#photo-strip {
+  position: absolute; left: 50%; translate: -50% 0;
+  display: grid; justify-items: center; gap: 10px;
+  bottom: max(env(safe-area-inset-bottom), 3.6vh, 15px);
+}
+#photo-glass { padding: 8px 13px 8px 24px; gap: 16px; border-radius: 46px; }
+#photo-tip, #print-status { padding: 7px 14px; font-size: 12px; letter-spacing: .08em; }
+#photo-tip { background: #122b30a6; border-color: transparent; pointer-events: none; }
+#lens-panel { width: clamp(280px, 29vw, 376px); }
+#lens-tabs { display: flex; }
+#lens-tabs button {
+  width: 33.333%; flex-direction: column; gap: 2px; font-size: 11px; color: #deebe1;
+  height: 42px; white-space: nowrap; letter-spacing: .12em;
+}
+#lens-tabs b { font: bold 17px Georgia, var(--font); letter-spacing: .015em; }
+#lens-tabs button:is([aria-pressed=true], :hover) { color: var(--bronze); }
+#lens-dial { display: block; width: 100%; cursor: pointer; height: 24px; margin: 0; accent-color: var(--bronze); }
+#shutter { border: 2px solid var(--bronze); width: 62px; height: 62px; padding: 4px; border-radius: 50%; }
+#shutter i { width: 100%; height: 100%; background: radial-gradient(ellipse at 35% 22%, #fffef7, #ffe6aa); border-radius: 50%; }
+#shutter:hover i { background: #fff; }
+#shutter:disabled i { background: #b49865; }
+#print-status {
+  position: absolute; top: calc(var(--pad) + 62px); left: 50%; translate: -50% 0;
+  justify-content: center; gap: 9px; max-width: 90vw; width: max-content;
+}
+#print-again { display: flex; align-items: center; gap: 8px; color: var(--bronze); white-space: nowrap; }
+#print-again img { width: 40px; height: 32px; object-fit: cover; border-radius: 3px; pointer-events: auto; }
+#photo.clean > :not(#viewfinder) { display: none; }
+@media (max-width: 450px) {
+  #photo-title b { font-size: 16px; letter-spacing: .08em; }
+  #photo-place { font-size: 10px; letter-spacing: .06em; }
+  #photo-tools button { min-width: 36px; height: 36px; }
+  #photo-tools #photo-pan { padding: 0 10px; }
+  #lens-panel { width: min(264px, 100vw - 116px); }
+  #photo-glass { padding: 7px 10px 7px 14px; gap: 9px; }
+  #lens-tabs b { font-size: 14px; }
+  #shutter { width: 54px; height: 54px; }
+  #pasture-controls button { font-size: 13px; padding: 11px 9px; }
+}
+@media (max-width: 415px) {
+  aside { gap: 4px; }
+  aside .round { width: 35px; height: 35px; }
+  h1 { font-size: clamp(16px, 5.25vw, 21px); }
+  header div { font-size: 7px; letter-spacing: .09em; }
+}
+@media (max-width: 354px) {
+  aside .round { width: 32px; height: 34px; }
+  #photo-place { display: none; }
+  #pasture-controls button { padding-inline: 7px; }
+}
+@media (max-height: 480px) {
+  #photo { --pad: max(env(safe-area-inset-top), 9px); }
+  #photo-title b { font-size: 17px; }
+  #photo-place { margin-top: 2px; }
+  #photo-tools button { height: 33px; }
+  #photo-strip { bottom: max(env(safe-area-inset-bottom), 8px); }
+  #photo-tip { display: none; }
+  #photo-glass { padding: 4px 9px 3px 15px; }
+  #lens-tabs button { height: 31px; font-size: 10px; gap: 0; }
+  #lens-tabs b { font-size: 14px; }
+  #shutter { width: 46px; height: 46px; }
+}

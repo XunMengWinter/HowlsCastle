@@ -34,7 +34,7 @@
           <div id="course" hidden></div>
           <div id="bells" hidden></div>
           <div id="condition" hidden></div>
-          <button id="ridge-view" title="切换山脊机位 J" hidden></button>
+          <button id="ridge-view" title="切换风景机位 J" hidden></button>
           <small id="volatile" hidden>本次旅行仅在当前页面保留</small>
         </div>
         <div id="discovery" role="status" hidden>
@@ -43,6 +43,7 @@
         <button id="unlock" aria-label="开启" hidden>开启 <kbd>B</kbd></button>
       </div>
       <aside>
+        <button id="photo-open" class="round" aria-label="旅途摄影" title="旅途摄影 K"></button>
         <button id="audio" class="round" aria-label="开启声音" title="开启声音 V"></button>
         <button id="full" class="round" aria-label="全屏" title="全屏 F"></button>
         <button id="help" class="round" aria-label="操作指南" title="操作指南"></button>
@@ -86,8 +87,39 @@
         <button id="pasture-look" aria-label="切换构图" title="切换构图 C">原构图</button>
         <button id="pasture-reset" title="回到开场 R">重看</button>
         <button id="pasture-audio" title="切换声音 V">声音</button>
+        <button id="pasture-photo" title="旅途摄影 K">摄影</button>
         <button id="pasture-close" title="返回城堡 Esc">返回</button>
       </div>
+    </section>
+    <section id="photo" hidden aria-label="旅途摄影" role="dialog" aria-modal="true">
+      <div id="viewfinder" tabindex="-1" aria-label="拖动调整构图，轻点对焦"></div>
+      <div id="thirds" hidden></div>
+      <div id="focal-mark" hidden></div>
+      <div id="photo-head">
+        <span id="photo-title"><b>旅途摄影</b><span id="photo-place"></span></span>
+        <div id="photo-tools">
+          <button id="photo-pan" title="切换拖动方式" aria-pressed="false">环绕</button>
+          <button id="photo-grid" title="三分线" aria-label="三分线" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg></button>
+          <button id="photo-reset" title="重置构图 R" aria-label="重置构图"><svg viewBox="0 0 24 24"><path d="M4 11a8.4 8.4 0 1 1 2.1 7M4 5v6h6"/></svg></button>
+          <button id="photo-hide" title="隐藏界面 H" aria-label="隐藏摄影界面"></button>
+          <button id="photo-close" title="返回旅程 Esc" aria-label="退出摄影"></button>
+        </div>
+      </div>
+      <div id="photo-strip">
+        <div id="photo-tip">拖动环绕 · 轻点对焦</div>
+        <div id="photo-glass">
+          <div id="lens-panel">
+            <div id="lens-tabs">
+              <button id="lens-mm" aria-pressed="true">焦距<b></b></button>
+              <button id="lens-m" aria-pressed="false">对焦<b></b></button>
+              <button id="lens-blur" aria-pressed="false">景深<b></b></button>
+            </div>
+            <input id="lens-dial" type="range" min="0" max="1000" aria-label="焦距"/>
+          </div>
+          <button id="shutter" aria-label="拍摄并保存照片" title="拍摄并保存 PNG · 空格"><i></i></button>
+        </div>
+      </div>
+      <div id="print-status" role="status" hidden><span></span><a id="print-again" hidden><img alt="刚拍摄的照片"/>再次保存</a></div>
     </section>
     <dialog>
       <button id="close" class="round" aria-label="关闭"></button>
@@ -108,8 +140,10 @@
         <dd>Shift / P</dd>
         <dt>切换视角 · 回到城堡</dt>
         <dd>C / R</dd>
-        <dt>羊群近景 · 山脊远眺</dt>
+        <dt>牧场 · 雪山取景</dt>
         <dd>J</dd>
+        <dt>旅途摄影 · 快门 · 返回</dt>
+        <dd>K / 空格 / Esc</dd>
         <dt>牧场观景 · 返回</dt>
         <dd>G / Esc</dd>
         <dt>探索之旅 · 世界地图</dt>
@@ -125,7 +159,9 @@
       <p>探索中按 L 依次查看花湖远眺、蓝顶码头和白石岬，也可在视角菜单里直接选择。观景会暂停巡航，按 R 或点罗盘返回城堡。</p>
       <p>收下各区邮票后，按 M 翻阅旅行邮册。点地图上的时段图标也能查看重访线索。切换到对应时段，停步、悬停或打开夜间木箱，就能收录明信片。四张集齐后，邮册会盖上「四时留影」纪念章。</p>
       <p>探索中按 M 选择「牧场指路」。从风车村西侧沿土路向北，经过羊群再上山脊。落地收集两处足迹，在羊群旁或山脊上按 J 切换机位，仍可驾驶。再按 J 回到跟随。</p>
+      <p>在地图选「雪山指路」，从牧场山脊向北，沿红白雪标前进。在雪松驿站、冰镜湖和风铃峰落地，按 J 切换机位。集齐三处足迹后，可在地图选「东坡返程」。</p>
       <p>按 G 或从视角菜单选「山脊牧场」可暂停旅程，单独观景。轻触或移动鼠标显示控制栏，拖动取景，双指或滚轮缩放。按 P 暂停，C 切换构图，R 重看，Esc 回到原来的旅程。</p>
+      <p>按 K 或点相机暂停取景。拖动环绕，也可改为平移。轻点画面对焦，滚轮或双指调整焦距，选择「景深」调节虚化。WASD 移动，Q / E 升降，R 复位，H 隐藏界面。按空格或点快门保存无界面的 PNG，按 Esc 返回原处。</p>
       <p class="credit">
         更多 AI 编程实战与互动作品 ·
         <a href="https://aicoding101.app" target="_blank" rel="noopener noreferrer">aicoding101.app</a>
@@ -145,9 +181,10 @@
         </div>
         <div id="counts"></div>
         <div id="chart">
-          <canvas id="world" aria-label="四区地图，点击标记目的地"></canvas>
+          <canvas id="world" aria-label="四区与北境雪山地图，点击标记目的地"></canvas>
           <div id="moments"></div>
           <button id="pasture-route" title="标记山脊牧场路线"></button>
+          <button id="snow-route" title="标记雪山路线"></button>
           <div class="north">N<br/>✧</div>
           <button id="locate">◎ 定位城堡</button>
           <button id="unmark" hidden>取消标记</button>

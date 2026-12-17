@@ -1,5 +1,5 @@
 import { overFlock } from './pasture/range.ts'
-import { shore, clearance } from './world.ts'
+import { shore, clearance, oldNorth } from './world.ts'
 import { v, ground, damp, sin, cos, PI, tau } from './math.ts'
 import { Flight } from './flight.ts'
 import { constrain, flyingRadius, walkingRadius, room } from './collision.ts'
@@ -24,7 +24,11 @@ export class Walker {
   private pauseCruise(blocked: boolean) {
     if (blocked && this.moving && !this.throttle) {
       this.moving = false
-      if (!this.contact) this.warning = this.position.z < -30 && this.position.x < 0 ? '请绕开牧场的石墙和人群' : '前方有建筑，转向后可继续'
+      if (!this.contact) {
+        const { x, z } = this.position
+        this.warning = z < oldNorth ? '雪山前方受阻，请沿雪标绕行' :
+          z < -30 && x < 0 ? '请绕开牧场的石墙和人群' : '前方有建筑，转向后可继续'
+      }
       this.contact = true
     }
   }
@@ -41,6 +45,19 @@ export class Walker {
       if (!launch && overFlock(this.position, travel)) {
         this.warning = '羊群在脚下，请移到草坡空地'
         return false
+      }
+      if (!launch && this.position.z < oldNorth) {
+        // Sample all possible foot directions, including the braking margin.
+        const { x, z } = this.position, radius = 10.5 + travel
+        const floor = this.terrain(x, z)
+        for (let i = 0; i < 12; i++) {
+          const angle = i * tau / 12
+          const h = this.terrain(x + cos(angle)*radius, z + sin(angle)*radius)
+          if (Math.abs(h - floor) > 2.85) {
+            this.warning = '雪坡太陡，请移到路标旁的缓坡'
+            return false
+          }
+        }
       }
       if (!room(this.position, flyingRadius + travel)) {
         this.warning = launch ? '请到开阔处起飞' : '这里太窄，请移到空地'

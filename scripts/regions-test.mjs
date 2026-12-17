@@ -175,7 +175,7 @@ console.log('Dwell, final landmark and one-time celebration passed.')
 
 // Compare indexed road queries with an independent full polyline scan.
 for (let x = -104; x <= 287; x += 2.25) {
-  for (let z = -135; z <= 237; z += 2.5) {
+  for (let z = -476; z <= 237; z += 2.5) {
     let best = 30
     for (const path of paths) for (let i = 1; i < path.length; i++) {
       const a = path[i - 1], b = path[i]

@@ -1,4 +1,5 @@
 import { yard, keeper, wall, wallSpans, hay } from './pasture/range.ts'
+import { bellTower, chalet, crags } from './snow/terrain.ts'
 import { ground } from './math.ts'
 import { sites, waterY, type Point } from './world.ts'
 
@@ -31,7 +32,8 @@ export const gatePosts = [-1, 1].map((sign) => ({ x: gate.x, z: gate.z + sign * 
 // it but blocks the vertical column needed for takeoff and landing.
 export type Solid = Point & {
   kind: 'tower' | 'sails' | 'wall' | 'eaves' | 'rail' | 'lantern' |
-    'farmhouse' | 'hay' | 'fence' | 'shepherd' | 'boathouse' | 'rock' | 'oak' | 'gate' | 'lintel' | 'barn' | 'silo'
+    'farmhouse' | 'hay' | 'fence' | 'shepherd' | 'boathouse' | 'rock' | 'oak' | 'gate' | 'lintel' | 'barn' | 'silo' |
+    'chalet' | 'belfry' | 'crag'
   yaw: number
   halfX: number
   halfZ: number
@@ -46,6 +48,9 @@ function rect(kind: Solid['kind'], p: Point, halfX: number, halfZ: number, top: 
   return { ...round(kind, p, 0, top), halfX, halfZ }
 }
 export const regionSolids: Solid[] = [
+  rect('chalet', chalet, 8.2, 6.4, ground(chalet.x, chalet.z) + 13),
+  round('belfry', bellTower, 5.6, ground(bellTower.x, bellTower.z) + 21),
+  ...crags.map(([x,z,r,h]) => round('crag', { x, z }, r, ground(x,z) + h + 1)),
   { ...rect('farmhouse', yard, 9.15 * yard.scale, 6.32 * yard.scale, ground(yard.x, yard.z) + 10.3 * yard.scale), yaw: yard.yaw },
   rect('hay', hay, 6.7 * yard.scale, 5.65 * yard.scale, ground(hay.x, hay.z) + 7 * yard.scale),
   ...wallSpans.map(([left, right]) => rect('fence', {

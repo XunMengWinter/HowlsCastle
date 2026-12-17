@@ -52,6 +52,7 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     lake: { value: 0 },
     pastureSky: art.peaks,
     valley: { value: 0 },
+    highlands: { value: 0 },
     clock: { value: 0 },
     night: { value: 0 },
     dawn: { value: 0 },
@@ -69,7 +70,7 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
       uniforms: u,
       vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}`,
       fragmentShader: `
-  uniform sampler2D pastureSky;uniform float valley;
+  uniform sampler2D pastureSky;uniform float valley,highlands;
   uniform sampler2D cloud,alpine;uniform float lake;uniform float clock,night,dawn,dusk,storm,haze;
   uniform float snow;
   uniform vec3 horizon;
@@ -87,6 +88,13 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     float presence=lake*(1.-smoothstep(.25,.42,h));
     vec3 ridge=texture2D(alpine,vec2(.965-.63661977*a,clamp((d.y+.052)*2.71,0.,1.))).rgb;
     ridge=mix(ridge,vec3(.82,.91,.97),.09+.24*(1.-smoothstep(.0,.24,h)));
+    if(highlands>.001) {
+      float sweep=.59-.63661977*a+.065*sin(3.*a);
+      float v=.521+1.37*d.y+.024*sin(5.*a);
+      vec3 horizonSnow=texture2D(pastureSky,vec2(sweep,clamp(v,.03,.999))).rgb;
+      horizonSnow=mix(horizonSnow,vec3(.86,.91,.985),.07+.43*(1.-smoothstep(-.18,.18,d.y)));
+      ridge=mix(ridge,horizonSnow,highlands);
+    }
     if(valley>.001 && d.z<-.42) {
       vec2 slope=d.xy/(-d.z);
       float north=valley*(1.-smoothstep(.275,.62,abs(slope.x)))*(1.-smoothstep(.14,.211,slope.y));
@@ -218,8 +226,10 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     u.dusk.value = sunset
     u.storm.value = rain + snow * 0.59
     u.haze.value = mist + snow * 0.38
-    u.lake.value = journey.active ? 1 - T.MathUtils.smoothstep(
-      Math.hypot(cam.position.x - 184, cam.position.z - 63), 64, 125) : 0
+    const highlands = journey.active ? T.MathUtils.smoothstep(-cam.position.z, 101, 184) : 0
+    u.highlands.value = highlands * art.amount.value
+    u.lake.value = journey.active ? Math.max(highlands, 1 - T.MathUtils.smoothstep(
+      Math.hypot(cam.position.x - 184, cam.position.z - 63), 64, 125)) : 0
     u.valley.value = journey.active ? (1 - u.lake.value) * art.amount.value * (1 - T.MathUtils.smoothstep(
       Math.min(Math.hypot(cam.position.x+24,cam.position.z+71),Math.hypot(p.x+24,p.z+76)), 47, 93)) : 0
     dome.position.copy(cam.position)
@@ -239,7 +249,8 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     u.horizon.value.copy(fog.color).convertLinearToSRGB()
     const longLens = cam instanceof T.PerspectiveCamera && cam.view?.enabled
     const weather = mist * .01 + rain * .0065 + snow * .008
-    fog.density = lerp(fog.density, pal[6] + .003 * u.lake.value + (longLens ? .5 : 1) * weather, k)
+    fog.density = lerp(fog.density, pal[6] + .003 * u.lake.value - .0037 * highlands +
+      (longLens ? .5 : 1) * weather, k)
     peaks.visible = u.lake.value < 1
     ridges.forEach((mat, i) => {
       mat.color.setScalar(0.65 - 0.22 * night)

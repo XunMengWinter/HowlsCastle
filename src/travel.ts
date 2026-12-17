@@ -1,9 +1,10 @@
 import { pastureRoute } from './pasture/directions'
 import { isCrestTarget, isPastureTarget, nextStop } from './pasture/range'
+import { alpineTarget, descentEnd, nextStation, returning, stations, stationTarget } from './snow/terrain'
 import { atlas } from './atlas'
 import type { Director } from './camera'
 import type { Journey } from './journey'
-import { boxes, distance, inside, nearestSite, regionIds, regions, sites, type Point, type Region } from './world'
+import { boxes, distance, inside, wayHome, regionIds, regions, type Point, type Region } from './world'
 import { stampArt } from './stamps'
 import { hourIcon, postcard } from './postcards'
 import { bellRange, cards, hours, range, vicinity, watchSeconds } from './revisit'
@@ -22,7 +23,7 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
   const book = el('book') as HTMLDialogElement
   const map = atlas(j, w, (p) => {
     j.mark(p)
-    if (isPastureTarget(p) && d.mode === 3) view(4)
+    if ((isPastureTarget(p) || alpineTarget(p)) && d.mode === 3) view(4)
     info()
   })
   const original = el('postage').innerHTML
@@ -150,7 +151,7 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     d.az = -Math.PI / 2 - (d.cam.aspect < 0.9 ? -0.12 : 0.09)
     chime = region = 0
     entry()
-    if (fresh) announce('向东去风车村 · 地图可选牧场指路', 4)
+    if (fresh) announce('向东去风车村 · 地图可选牧场与雪山', 4)
     else if (j.adjusted) announce('落脚点已调整到附近空地', 4)
     else announce('继续旅行 · 按 W 或推摇杆启程')
   }
@@ -179,11 +180,17 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
       '/4　明信片 ' + j.data.cards.length + '/4')
     el('unmark').hidden = !target
     text('pasture-route', '牧场指路 · ' + j.data.pasture.length + '/2')
+    const down = w.position.z < -120 && !nextStation(j.data.snow)
+    text('snow-route', (down ? '东坡返程' : '雪山指路') + ' · ' + j.data.snow.length + '/3')
+    el('snow-route').setAttribute('aria-pressed', String(alpineTarget(target)))
+    el('pasture-route').setAttribute('aria-pressed', String(isPastureTarget(target)))
     const tip = target ? '目的地 · ' + Math.round(distance(w.position, target)) + ' 米　点击其他位置可更换' :
       '点击地图标记目的地 · 拖动平移 · 滚轮或双指缩放'
     const albumTip = j.data.cards.length === regionIds.length ? '四时留影 · 点击明信片放大或缩小' :
       j.data.cards.length ? '选择地区，点击已收录的明信片放大或缩小' : '选择地区，查看邮票和重访线索'
-    const instructions = isPastureTarget(target) ? '沿金色虚线驾驶 · 羊群和山脊均需落地' : tip
+    const instructions = returning(target) ? '顺东坡下山 · 从溪源回到风车草原' :
+      alpineTarget(target) ? '沿红白雪标前进 · 在三处缓坡落地留足迹' :
+      isPastureTarget(target) ? '沿金色虚线驾驶 · 羊群和山脊均需落地' : tip
     text('map-tip', j.temporary ? temporary : el('album').hidden ? instructions : albumTip)
   }
   function page(album: boolean) {
@@ -195,14 +202,21 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     el('map-tab').setAttribute('aria-pressed', String(!album))
     if (album) select(selected)
     info()
-    if (!album) isPastureTarget(j.data.target) ? map.showPasture() : map.center()
+    if (!album) isPastureTarget(j.data.target) || alpineTarget(j.data.target) ? map.showTrail() : map.center()
   }
   el('locate').onclick = () => map.center(true)
   el('pasture-route').onclick = () => {
     j.mark(nextStop(j.data.pasture))
     if (d.mode === 3) view(4)
     info()
-    map.showPasture()
+    map.showTrail()
+  }
+  el('snow-route').onclick = () => {
+    const next = nextStation(j.data.snow)
+    j.mark(next ? stations[next] : w.position.z < -120 ? descentEnd : stations.summit)
+    if (d.mode === 3 || d.ridge) view(4)
+    info()
+    map.showTrail()
   }
   el('ridge-view').onclick = () => {
     if (d.mode !== 4) view(4)
@@ -290,7 +304,7 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
       }
       if (e.code === 'KeyJ' && j.active) {
         if (!e.repeat && (d.canFrameRidge || d.ridge)) el('ridge-view').click()
-        else if (!e.repeat) announce('先到风车村西北的山脊 · 地图可指路')
+        else if (!e.repeat) announce('请先到牧场或雪山取景点 · 地图可指路')
         return true
       }
       if (e.code === 'KeyB' && !e.repeat && !el('hud').hidden) open()
@@ -316,19 +330,23 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
         el('discovery').hidden = true
       }
       const outside = !inside(w.position)
-      const back = outside ? sites[nearestSite(w.position)] : null
+      const back = outside ? wayHome(w.position) : null
       const target = back ?? j.data.target
       el('course').hidden = !target
       if (target) {
-        if (isPastureTarget(target)) {
+        if (!back && (isPastureTarget(target) || alpineTarget(target))) {
           const point = w.flight.airborne ? target : pastureRoute(w.position, target)[0]
-          const name = point !== target ? '下一路口' : isCrestTarget(target) ? '山脊' : '羊群'
-          const land = w.flight.airborne && distance(w.position, target) < 14
+          const station = stationTarget(target)
+          const name = point !== target ? '下一路口' : station ? stations[station].name :
+            returning(target) ? '溪源' : isCrestTarget(target) ? '山脊' : '羊群'
+          const land = w.flight.airborne && !returning(target) && distance(w.position, target) < 14
           text('course', name + ' · ' + (land ? '请在空地降落' : bearing(point)))
         } else text('course', (back ? '返回' + back.name : '目的地') + ' · ' + bearing(target))
       }
-      el('ridge-view').hidden = !d.canFrameRidge && !d.ridge
-      text('ridge-view', (d.ridge ? '回到跟随' : d.canFrameRidge === 'flock' ? '羊群近景' : '山脊远眺') + keyHint)
+      const frame = d.canFrameRidge
+      el('ridge-view').hidden = !frame && !d.ridge
+      if (frame || d.ridge) text('ridge-view', (d.ridge ? '回到跟随' : frame === 'flock' ? '羊群近景' :
+        frame === 'crest' || !frame ? '山脊远眺' : stations[frame].name + '取景') + keyHint)
       const nearby = j.nearby(w)
       const moment = j.revisit.near
       el('condition').hidden = !moment || !!nearby

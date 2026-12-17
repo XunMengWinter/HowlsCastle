@@ -1,4 +1,5 @@
 import { travel } from './travel'
+import { oldNorth, waterY } from './world'
 import type { Journey } from './journey'
 import { Director } from './camera'
 import { Atmos } from './sky'
@@ -171,7 +172,6 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
       icon('play') + (stage === 'ground' ? '继续行走' : '巡航')
     launch.disabled = free || locked
     launch.innerHTML = icon(stage === 'fly' || stage === 'descend' ? 'land' : 'wings') + stages[stage]
-    $('altitude').hidden = free || stage === 'ground'
     for (const btn of document.querySelectorAll<HTMLElement>('#thrust button:not(:last-child)')) {
       btn.hidden = !free && stage !== 'fly'
     }
@@ -209,6 +209,9 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     $('full').title = $('full').ariaLabel + ' F'
   }
   $('help').innerHTML = icon('help')
+  $('photo-open').innerHTML = icon('camera')
+  $('photo-close').innerHTML = icon('close')
+  $('photo-hide').innerHTML = icon('eye')
   $('help').onclick = () => {
     d.keys.clear()
     releaseStick()
@@ -308,8 +311,11 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     if (journey.revisit.hour !== e.time) journey.setTime(e.time, w)
     trip.update(dt)
     refreshDriving()
+    const mountain = journey.active && w.position.z < oldNorth
+    $('altitude').hidden = d.mode === 3 || (!mountain && w.flight.stage === 'ground')
     if (!$('altitude').hidden) {
-      const label = '离地 ' + w.flight.height.toFixed(1) + ' m'
+      const label = mountain && w.flight.stage === 'ground' ? '海拔 ' + Math.round(w.position.y-waterY) + ' m' :
+        '离地 ' + w.flight.height.toFixed(1) + ' m'
       if ($('altitude').textContent !== label) $('altitude').textContent = label
     }
     if (auto && (elapsed += dt) >= 25) {

@@ -2,19 +2,21 @@ import { atCrest, atFarm, crest, footprints, isCrestTarget, isFarmTarget, isPast
   type Footprint } from './pasture/range.ts'
 import { bellRange, cards, Revisit } from './revisit.ts'
 import { relocate, room } from './collision.ts'
+import { nextStation, stationAt, stationIds, stations, stationTarget, type Station } from './snow/terrain.ts'
 import type { Walker } from './walk.ts'
-import { area, boxes, cell, distance, grid, inside, regionAt, regionIds, safeGround, sites, siteIds, tile,
-  type Point, type Region, type Site } from './world.ts'
+import { area, boxes, cell, distance, grid, inside, north, oldNorth, regionAt, regionIds, rows, safeGround, sites, siteIds, tile,
+  type Point, type Region, type Site, type Zone } from './world.ts'
 
 export const slot = 'howls-castle.journey'
 
 function blank() {
   return {
-    version: 3, cards: [] as Region[], world: 'four-regions-1', seed: 789,
+    version: 3, cards: [] as Region[], world: 'four-regions-2', seed: 789,
     safe: { x: 0, z: 0, heading: 0 },
     pasture: [] as Footprint[],
+    snow: [] as Station[], north: false,
     visited: [] as Region[], found: [] as Site[], opened: [] as Region[], completed: false,
-    target: null as Point | null, fog: Array<number>(grid * grid).fill(0),
+    target: null as Point | null, fog: Array<number>(grid * rows).fill(0),
   }
 }
 type RecordData = ReturnType<typeof blank>
@@ -28,10 +30,11 @@ function restore(raw: string): RecordData {
   const data = JSON.parse(raw)
   const ref = blank()
   const legacy = data?.version === 1 && data.world === 'windmill-1'
+  const south = data?.world === 'four-regions-1'
   if (!data || data.seed !== ref.seed || !Array.isArray(data.fog) ||
-    data.fog.length !== (legacy ? 56 * 56 : grid * grid) ||
+    data.fog.length !== (legacy ? 56 * 56 : grid * (south ? grid : rows)) ||
     !data.fog.every((n: unknown) => n === 0 || n === 1) ||
-    (data.target !== null && (!point(data.target) || !inside(data.target))) ||
+    (data.target !== null && (!point(data.target) || !inside(data.target) || (south && data.target.z < oldNorth))) ||
     (data.safe !== null && (!point(data.safe) || !Number.isFinite(data.safe.heading) ||
       Math.max(Math.abs(data.safe.x), Math.abs(data.safe.z)) > 1e7))) {
     throw new Error('不兼容的旅行记录')
@@ -55,6 +58,17 @@ function restore(raw: string): RecordData {
     data.version = ref.version
     data.cards = []
   }
+  // The map version is independent of the save schema. Same cell size,
+  // longitude and southern edge, so each old row is copied exactly once.
+  if (south) {
+    const shift = (rows - grid) * grid
+    data.fog.forEach((seen: number, i: number) => { ref.fog[shift + i] = seen })
+    data.fog = ref.fog
+    data.world = ref.world
+    data.snow = []
+    data.north = false
+  }
+  if (typeof data.north !== 'boolean' || !validIds(data.snow, stationIds)) throw Error('雪山足迹损坏')
   // The two optional pasture stops never count towards the original eight sites.
   if (data.pasture === undefined) data.pasture = []
   if (!validIds(data.pasture, [...footprints])) throw Error('牧场足迹损坏')
@@ -80,7 +94,7 @@ export class Journey {
   fogVersion = 0
   private elapsed = 0
   private dwell = 0
-  private current: Region | null = null
+  private current: Zone | null = null
   celebration = false
   private previous?: Point
   private store?: Store
@@ -187,12 +201,12 @@ export class Journey {
     if (!inside(p)) return
     const center = tile(p)
     const n = Math.ceil(radius / cell)
-    for (let z = Math.max(0, center.z - n); z <= Math.min(grid - 1, center.z + n); z++) {
+    for (let z = Math.max(0, center.z - n); z <= Math.min(rows - 1, center.z + n); z++) {
       for (let x = Math.max(0, center.x - n); x <= Math.min(grid - 1, center.x + n); x++) {
         const i = z * grid + x
         if (this.data.fog[i]) continue
         const dx = (x + 0.5) * cell + area.x - area.radius - p.x
-        const dz = (z + 0.5) * cell + area.z - area.radius - p.z
+        const dz = (z + 0.5) * cell + north - p.z
         if (dx * dx + dz * dz <= radius * radius) {
           this.data.fog[i] = 1
           this.fogVersion++
@@ -218,13 +232,27 @@ export class Journey {
           this.checkCompletion()
         }
       }
-      if (this.data.target && !isPastureTarget(this.data.target) && distance({ x, z }, this.data.target) <= 15) {
+      if (this.data.target && !isPastureTarget(this.data.target) && !stationTarget(this.data.target) &&
+          distance({ x, z }, this.data.target) <= 15) {
         this.data.target = null
         events.push('已抵达目的地')
       }
     }
     if (flight.stage === 'ground') {
       const { pasture, target } = this.data
+      const station = stationAt(p)
+      if (station) {
+        const track = this.data.snow
+        if (!track.includes(station)) {
+          track.push(station)
+          events.push(stations[station].name + ' · 雪山足迹 ' + track.length + '/3')
+        }
+        if (stationTarget(target) === station) {
+          const next = nextStation(track)
+          this.data.target = next ? { x: stations[next].x, z: stations[next].z } : null
+          if (!events.length) events.push('已抵达' + stations[station].name)
+        }
+      }
       const stop = atCrest(p) && distance(p, crest) <= 15 ? 'crest' :
         atFarm(p) ? 'flock' : null
       if (stop) {
@@ -243,7 +271,12 @@ export class Journey {
     if (this.current !== region) this.dwell = 0
     this.current = region
     this.dwell += dt
-    if (region && this.dwell >= 1 && !this.data.visited.includes(region)) {
+    if (region === 'snow') {
+      if (!this.data.north && this.dwell >= 1) {
+        this.data.north = true
+        events.push('进入北境雪山 · 沿红白雪标登山')
+      }
+    } else if (region && this.dwell >= 1 && !this.data.visited.includes(region)) {
       this.data.visited.push(region)
       events.push(region)
     }

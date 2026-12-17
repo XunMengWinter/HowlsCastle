@@ -1,13 +1,19 @@
 import { brookTrail, crestTrail, westTrail } from './pasture/range.ts'
+import { ascent, descent, northRows, stationIds, stations } from './snow/terrain.ts'
 export type Point = { x: number, z: number }
 export const area = { x: 100, z: 72, radius: 192 }
 export const cell = 4
 export const grid = 2 * area.radius / cell
+export const rows = grid + northRows
+export const oldNorth = area.z - area.radius
+export const north = oldNorth - northRows * cell
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
-export const inside = (p: Point) => Math.max(Math.abs(p.x - area.x), Math.abs(p.z - area.z)) <= area.radius
+export const inside = (p: Point) => Math.abs(p.x - area.x) <= area.radius &&
+  p.z >= north && p.z <= area.z + area.radius
+const index = (x: number, n: number) => x === n ? n - 1 : Math.floor(x)
 export const tile = (p: Point) => ({
-  x: Math.floor((p.x - area.x + area.radius) / cell),
-  z: Math.floor((p.z - area.z + area.radius) / cell),
+  x: index((p.x - area.x + area.radius) / cell, grid),
+  z: index((p.z - north) / cell, rows),
 })
 
 export const sites = {
@@ -36,14 +42,21 @@ export const boxes = {
   forest: { x: 196, z: 170 },
   wheat: { x: 18, z: 168 },
 }
-export function regionAt(p: Point): Region | null {
+export type Zone = Region | 'snow'
+export function regionAt(p: Point): Zone | null {
   if (!inside(p)) return null
+  if (p.z < oldNorth) return 'snow'
   if (p.z >= 120 && p.x >= 108) return 'forest'
   if (p.x >= 146) return 'lake'
   return p.z >= 91 ? 'wheat' : 'prairie'
 }
 export function nearestSite(p: Point) {
   return siteIds.reduce((a, b) => distance(p, sites[a]) < distance(p, sites[b]) ? a : b)
+}
+export function wayHome(p: Point) {
+  if (p.z >= oldNorth) return sites[nearestSite(p)]
+  const id = stationIds.reduce((a, b) => distance(p,stations[a]) < distance(p,stations[b]) ? a : b)
+  return stations[id]
 }
 
 // Signed metres to the shore. The stone deck spans the stream at z = 0.
@@ -117,7 +130,7 @@ export const loop = [
   sites.gate, { x: 90, z: 202 }, { x: 50, z: 197 }, { x: 16, z: 183 },
   { x: -15, z: 148 }, { x: -31, z: 110 }, { x: -25, z: 65 }, { x: -12, z: 37 }, { x: 0, z: 0 },
 ]
-export const paths = [loop, crestTrail, westTrail, brookTrail]
+export const paths = [loop, crestTrail, westTrail, brookTrail, ascent, descent]
 // Pre-index the segments that can affect each 16 m terrain patch. The path
 // masks use at most 13 m, and roadDistance is capped at 30 m.
 const roads = new Map<number, { x: number, z: number, u: number, v: number, lengthSq: number }[]>()
@@ -135,7 +148,7 @@ for (const path of paths) for (let i = 1; i < path.length; i++) {
   }
 }
 export function roadDistance(x: number, z: number) {
-  if (x < -102 || x > 285 || z < -133 || z > 235) return 30
+  if (x < -102 || x > 285 || z < -432 || z > 235) return 30
   const nearby = roads.get(bucket(x, z))
   if (!nearby) return 30
   let best = 30 * 30

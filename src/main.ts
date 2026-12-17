@@ -1,3 +1,5 @@
+import { photography } from './photo/photo'
+import { snowCountry } from './snow'
 import { farmRange } from './pasture/explore'
 import { pasturePlayer } from './pasture/player'
 import { regionsScene } from './regions'
@@ -55,21 +57,40 @@ async function main() {
     sound = new Soundscape(),
     director = new Director(cam, walker, renderer.domElement, hull)
   const range = farmRange(scene, sound)
+  const mountains = snowCountry(scene, sound)
   const animate = rig(body.legs, hull, walker),
     light = sky(scene, cloud, alpine, env, journey, range.art),
     land = meadow(scene, env, range.art)
   const hud = interfaceUI(director, env, sound, journey, () => { void pasture.enter() })
   const pasture = pasturePlayer(renderer, scene, sound, hud.clearInput, body, animate, fx.onHull, cloud)
+  const photo = photography(renderer, scene, director, pasture, env, sound, hud.clearInput, preparePhoto)
   if (location.hash === '#pasture' || document.body.dataset.start === 'pasture') await pasture.enter()
   let t = 0,
     prev = 0
   document.addEventListener('visibilitychange', () => {
     prev = performance.now()
   })
+  function preparePhoto(view: T.PerspectiveCamera) {
+    // The lens can orbit behind the castle, outside the old camera's grass
+    // tiles. Stream scenery at the frozen world instant, without a game tick.
+    const p = walker.position
+    const framed = director.ridge === 'crest' && view.position.distanceTo(cam.position) < 7
+    farms(view.position, t, env.night + env.sunset * .52, p, 0)
+    regions(journey.active, t, env.night, env.rain, p, view)
+    mountains(journey.active && !framed, walker, view, env, t, 0, true)
+    land(view.position, t, p, walker.feet, walker.flight, journey.active, framed, true)
+    light(0, t, view, p)
+    body.closeView(env.rain)
+  }
   function frame(ms: number) {
     const delta = (ms - prev) / 1000,
       dt = Math.max(0, Math.min(delta, 0.067))
     prev = ms
+    if (photo.active) {
+      photo.draw(document.hidden ? 0 : dt)
+      markReady()
+      return
+    }
     if (pasture.active) {
       pasture.draw(document.hidden ? 0 : dt)
       markReady()
@@ -119,8 +140,9 @@ async function main() {
     farms(cam.position, t, env.night + env.sunset * 0.52, p, dt)
     regions(journey.active, t, env.night, env.rain, p, cam)
     range.update(journey.active, walker, cam, t, dt, env)
+    mountains(journey.active && director.ridge !== 'crest', walker, cam, env, t, dt)
     sound.update(t, env.rain, walker.flight)
-    land(cam.position, t, p, walker.feet, walker.flight, journey.active)
+    land(cam.position, t, p, walker.feet, walker.flight, journey.active, director.ridge === 'crest')
     light(t < 0.09 ? 5 : dt, t, cam, p)
     body.update(cam, env, ratio, dt)
     if (director.ridge) body.closeView(env.rain)

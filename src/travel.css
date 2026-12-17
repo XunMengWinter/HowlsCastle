@@ -453,12 +453,25 @@ kbd {
   #album.enlarged #seal { left: 3%; right: auto; }
 }
 
-#chart #pasture-route {
+#chart :is(#pasture-route, #snow-route) {
   top: 12px;
   right: 12px;
   bottom: auto;
   color: #ffe4a9;
   font-size: 12px;
+}
+#chart #snow-route { left: 47px; right: auto; color: #e0f8ff; }
+#chart :is(#pasture-route, #snow-route)[aria-pressed=true] { background: #ffe4a9; color: #203434; }
+@media (max-width: 385px) {
+  #chart .north { left: 9px; font-size: 15px; }
+  #chart #snow-route { left: 31px; }
+  #chart #pasture-route { right: 7px; }
+  #chart :is(#pasture-route, #snow-route) {
+    width: calc(50% - 24px);
+    padding: 10px 0;
+    font-size: 11px;
+    white-space: nowrap;
+  }
 }
 #guidance #ridge-view {
   background: #ffedba;

@@ -301,7 +301,7 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
         const r = 0.4 + d.age * 1.47
         d.m.position.copy(d.start).add(v(r * cos(d.angle), d.age * 0.68, r * sin(d.angle)))
         d.m.scale.setScalar(r * 1.25)
-        d.m.material.color.setHex(0xf0db9f).multiplyScalar(1 - night * 0.72)
+        d.m.material.color.setHex(d.start.z < -177 ? 0xe1f4ff : 0xf0db9f).multiplyScalar(1 - night * 0.72)
         d.m.material.opacity = 0.44 * (1 - d.age) * (1 - env.snow)
       }
       const pos = motes.attributes.position
@@ -348,7 +348,7 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
         const a = 0.06 * t - 0.46 + i * 0.017
         m.position.set(
           hull.position.x + 62 * sin(a) + x,
-          18 + y + sin(a * 4 + y),
+          18 + y + sin(a * 4 + y) + Math.max(0, ground(hull.position.x, hull.position.z)),
           hull.position.z - 62 * cos(a) + z,
         )
         m.rotation.y = -a - Math.PI / 2

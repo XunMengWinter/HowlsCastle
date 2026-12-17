@@ -1,4 +1,5 @@
 import { mergePasture } from './pasture/range.ts'
+import { alpineHeight } from './snow/terrain.ts'
 import { shore, waterY, sites, deckY } from './world.ts'
 import { Vector3, MathUtils } from 'three'
 export const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
@@ -30,7 +31,7 @@ export function ground(x: number, z: number) {
     0.22 * sin(0.28 * x + 0.13 * z) * cos(0.21 * z)
   )
   const d = shore(x, z)
-  if (d > 32) return mergePasture(x, z, h)
+  if (d > 32) return alpineHeight(x, z, mergePasture(x, z, h))
   const bank = waterY + 0.18 + MathUtils.smoothstep(d, 0, 10) * 1.2
     + (z > 15 && x > 134 ? 0.42 * MathUtils.smoothstep(d, -0.25, 1.4)
       * (1 - MathUtils.smoothstep(d, 2, 9)) : 0)
