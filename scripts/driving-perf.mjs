@@ -3,7 +3,8 @@ import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const soak = process.argv.includes('--soak')
 const snow = process.argv.includes('--snow')
-const high = snow || process.argv.includes('--high')
+const east = process.argv.includes('--east')
+const high = snow || east || process.argv.includes('--high')
 const { browser, p, errors } = await lab(!soak)
 try {
   await p.locator('#journey').click()
@@ -14,7 +15,10 @@ try {
   }))
   if (!soak) {
     const results = []
-    for (const [name, x, z, heading, height] of (snow ? [
+    for (const [name, x, z, heading, height] of (east ? [
+      ['tunnel', 194, -107, .10, 0], ['bridge', 257, -112, 0, 0], ['ancient', 319, -112, .055, 0],
+      ['piazza', 401, -55, -.76, 0], ['port', 450, -5, -1.49, 0], ['beacon', 493, 103, -.55, 0],
+    ] : snow ? [
       ['lodge', 10, -179, 1.42, 0], ['tarn', -14, -257, 1.75, 0],
       ['summit', 22, -379, 1.32, 0], ['descent', 86, -331, -1.65, 42],
     ] : [
@@ -49,24 +53,25 @@ try {
       console.log(name, result)
       results.push({ name, ...result })
     }
-    writeFileSync(snow ? 'test-results/snow-perf.json' : 'test-results/driving-perf.json', JSON.stringify(results, null, 2))
+    writeFileSync(east ? 'test-results/east-perf.json' : snow ? 'test-results/snow-perf.json' : 'test-results/driving-perf.json', JSON.stringify(results, null, 2))
   } else {
     await p.keyboard.press('Space')
     await p.waitForFunction(() => window.lab.walker.flight.stage === 'fly')
-    await p.evaluate(({ high, snow }) => {
+    await p.evaluate(({ high, snow, east }) => {
       const { walker: w, director: d, renderer, scene, journey } = window.lab
       // Keep the low pass below the 65 m grass cull so it actually exercises
       // ground-cover recycling. The optional high pass uses the normal camera.
       if (!high) Object.assign(d, { range: 42, tilt: .17 })
       const path = [[189, 5], [245, 69], [208, 165], [134, 192], [42, 180], [-20, 114], [8, 4], [70, 0]]
-      if (snow) path.splice(7, 0, [-29,-102],[13,-193],[-14,-269],[-16,-317],[28,-401],
+      if (east) path.splice(1, 0, [201, -104], [268, -112], [334, -111], [406, -48], [452, 6], [505, 111], [420, 98], [342, 110])
+      if (snow || east) path.splice(path.length - 1, 0, [-29, -102], [13, -193], [-14, -269], [-16, -317], [28, -401],
         [90,-363],[83,-248],[59,-146],[51,-74])
       let index = 0, laps = 0, distance = 0, frames = 0
       let x = w.position.x, z = w.position.z
       const start = performance.now()
       window.pilot = () => {
         // Clear the new silo, oak and lintel before crossing the forest.
-        if (w.flight.height < (snow ? 55 : high ? 44 : 33)) d.keys.add('KeyE')
+        if (w.flight.height < (snow || east ? 55 : high ? 44 : 33)) d.keys.add('KeyE')
         else d.keys.delete('KeyE')
         const [tx, tz] = path[index]
         const dx = tx - w.position.x, dz = tz - w.position.z
@@ -89,24 +94,29 @@ try {
       window.stats = () => ({
         seconds: +((performance.now() - start) / 1000).toFixed(1), frames, laps,
         metres: Math.round(distance), areas: journey.data.visited.length,
-        north: journey.data.north, z: Math.round(w.position.z),
+        north: journey.data.north, east: journey.data.trips.length,
+        x: Math.round(w.position.x), z: Math.round(w.position.z),
         tiles: window.chunks.tiles.size, grass: window.chunks.grass.size, children: scene.children.length,
         ...renderer.info.memory, programs: renderer.info.programs.length,
       })
-    }, {high, snow})
+    }, { high, snow, east })
     const records = []
     do {
       const row = await p.evaluate(() => window.stats())
       records.push(row)
       console.log(row)
-      writeFileSync(snow ? 'test-results/soak-snow.json' : high ? 'test-results/soak-high.json' :
+      writeFileSync(east ? 'test-results/soak-east.json' : snow ? 'test-results/soak-snow.json' : high ? 'test-results/soak-high.json' :
         'test-results/soak.json', JSON.stringify(records, null, 2))
       if (row.seconds >= 900) break
       await p.waitForTimeout(30000)
     } while (true)
     const end = records.at(-1)
     assert(end.areas === 4 && end.laps >= 2)
-    if (snow) assert(end.north)
+    if (snow || east) assert(end.north)
+    if (east) {
+      assert.equal(end.east, 2)
+      assert.equal(await p.evaluate(() => window.lab.journey.data.eastern.length), 0, 'overflight earned footprints')
+    }
     const warm = records.filter((r) => r.seconds >= 120)
     if (!high) assert(warm.every((r) => r.grass > 0), 'low route never culls all grass')
     for (const key of ['tiles', 'grass', 'children', 'textures', 'geometries', 'programs']) {

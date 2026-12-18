@@ -17,8 +17,10 @@
 - `src/meadow.ts` 维护景观分块，`src/hamlet.ts`、`src/sky.ts` 和 `src/effects.ts` 负责村庄、天空和动态细节。留意分块回收、共享几何体和材质的生命周期。
 - `src/camera.ts` 处理视角与移动，`src/ui.ts`、`index.html`、`src/style.css` 组成界面。改动输入时兼顾键鼠、触屏和视角复位，并同步更新操作说明。
 - `src/photo/` 使用当前镜头的副本取景。K 摄影期间仅刷新冻结时刻的景物，不推进驾驶、起降、收集或天气。J 使用探索中的城堡，G 使用独立观景时钟。三者的按键和触控状态各自恢复。
-- `src/world.ts`、`src/pasture/range.ts`、`src/snow/terrain.ts` 定义道路和地形，`src/landmarks.ts` 定义实体范围。`src/atlas.ts` 和 `src/travel.ts` 绘制地图并提供导航。地图为 96 列、184 行，遍历迷雾时分别使用 `grid` 和 `rows`。
-- `src/journey.ts` 管理存档。当前存档格式为 3，地图标识为 `four-regions-2`。继续探索时按世界坐标迁移旧迷雾，保留原四区成就，牧场与雪山足迹单独记录。详见[摄影与雪山记录](docs/north-and-photo.md)。
+- `src/world.ts`、`src/pasture/range.ts`、`src/snow/terrain.ts` 定义道路和地形，`src/landmarks.ts` 定义实体范围。`src/atlas.ts` 和 `src/travel.ts` 绘制地图并提供导航。当前地图为 184 列、184 行。读取旧档时需区分原四区 96 × 96 和北境 96 × 184，遍历迷雾时分别使用 `grid` 和 `rows`。
+- `src/east/trails.ts` 统一东部道路、足迹、建筑和船只位置。桥面、溪水和海岸高度见 `src/east/terrain.ts`。改动时同步检查 `src/landmarks.ts` 的实体、`src/pasture/directions.ts` 的岔路和 J 机位。灯塔与白帆的灯号只在探索运行时推进。
+- `src/journey.ts` 管理存档。当前存档格式为 3，地图标识为 `four-regions-3`。继续探索时按世界坐标迁移旧迷雾，保留原四区成就，牧场、雪山与东部足迹单独记录。详见[摄影与雪山记录](docs/north-and-photo.md)和[东部旅行指南](docs/east-journey.md)。
+- `src/cruise/` 的巡航控制器使用现有 `Walker` 和 `Flight`，按 `route.ts` 中的同一组航点控制行走、起降、镜头与地图跳转。T 巡航单独使用 `howls-castle.cruise` 存储续播状态。保持原探索角色冻结，场景仅读取 `SceneProgress`。M 查看路线，K 拍摄当前巡航机位。详见[自动巡航](docs/auto-cruise.md)。
 - `src/sound.ts` 使用 Web Audio，声音默认关闭，由用户手势开启。
 - 沿用现有 TypeScript 风格，使用单引号、两空格缩进和无行尾分号。保持改动聚焦。
 
@@ -27,7 +29,7 @@
 - 保留本地 `设计资产/` 中的原始 GLB、旧 FBX 与贴图。仅在明确需要重新导出时运行 `npm run model`，它会从新 GLB 重新生成 `public/hull.glb` 与两档 WebP 贴图。
 - `scripts/model.mjs` 的底盘分界、`src/legs.ts` 的权重区间和 `src/chassis.ts` 的各关节坐标均针对当前模型。更换源模型时重新测量，减面时锁定机身与底盘的公共边缘，并复核齿轮、窗灯、蒸汽和旗杆的位置。
 - 网页使用 `public/` 下的城堡、村庄和湖区三个 GLB、4K 底色与云图、湖区远山。牧场和雪山按需加载 `summits.jpg`、`pasture.jpg`。网页近景可额外加载 `enamel-8k.webp`，离线入口使用 4K。
-- `scripts/standalone.mjs` 内嵌三个 GLB 与 `assets/standalone/` 下五张 WebP，将程序压缩后交给 `scripts/offline-boot.js` 解压。调整资源路径或打包逻辑后检查主入口和牧场入口，保证两份 HTML 都能单独断网运行。
+- `scripts/standalone.mjs` 内嵌三个 GLB 与 `assets/standalone/` 下五张 WebP，将程序压缩后交给 `scripts/offline-boot.js` 解压。调整资源路径或打包逻辑后检查主入口、牧场入口与自动巡航入口，保证三份 HTML 都能单独断网运行。
 - `dist/` 和根目录的离线 HTML 由构建生成。修改源文件后重新生成，保持这些产物和原始设计资产在 Git 之外。
 - 画面和模型相关素材的范围见 README。不要在提交中包含凭据、本机绝对路径或未经说明的第三方资产。
 
@@ -42,5 +44,6 @@
 ### 按改动范围复测
 
 - 摄影和离线打包可在构建后运行 `npm run check:photo`、`npm run check:pasture`。分别覆盖照片导出、失败重试、驾驶状态恢复，以及 G 观景与两个入口。
-- 地形、碰撞和导航可运行 `npm run check:range`、`npm run check:snow`。存档或收集改动还可运行 `npm run check:revisit` 和 `npm run check:tour`。交互与布局检查使用 `npm run check:touch`。
-- `npm run check:perf -- --snow` 测量雪山四个机位，`npm run check:soak -- --snow` 连续往返四区与雪山 15 分钟。性能对照单独运行，保留测试环境和采样条件。
+- 巡航改动在构建后运行 `npm run check:cruise`，加 `-- --loop` 检查连续循环。`npm test` 也会验证多帧率行驶、各站跳转、七种起降与移动阶段的续播和存储不可用时的行为。
+- 地形、碰撞和导航可运行 `npm run check:range`、`npm run check:snow`、`npm run check:east`。后者检查花瓣、灯号、来信、读档和返程。存档或收集改动还可运行 `npm run check:revisit` 和 `npm run check:tour`。交互与布局检查使用 `npm run check:touch`。
+- `npm run check:perf -- --snow` 测量雪山四个机位，`npm run check:soak -- --snow` 连续往返四区与雪山 15 分钟。将 `--snow` 换成 `--east` 可测量东部六个机位，或连续往返四区、东部与北境。性能对照单独运行，保留测试环境和采样条件。

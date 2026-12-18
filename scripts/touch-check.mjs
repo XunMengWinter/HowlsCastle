@@ -59,6 +59,11 @@ try {
     await p.setViewportSize({ width, height })
     await tap('map-tab')
     await layout('map-' + width, modal)
+    if ([320, 390, 568].includes(width)) await shot('trips-' + width)
+    await tap('letters-tab')
+    await tap('letter-coast')
+    await layout('letters-' + width, modal + ',#letter-art svg,#letter-name,#letter-stops')
+    if ([320, 390, 568].includes(width)) await shot('letters-' + width)
     await tap('album-tab')
     await layout('album-' + width, modal)
     if ([320, 568, 844].includes(width)) await shot('album-' + width)
@@ -178,6 +183,28 @@ try {
       collisions.push('scroll required ' + width)
     }
     if (width === 960 || width === 568) await shot('complete-' + width)
+  }
+  await tap('resume')
+  // Inspect the landmark controls near the coast separately, since the
+  // signal button shares the chest position and cannot appear at the mill.
+  await p.evaluate(() => {
+    const { walker: w, journey: j } = window.lab
+    j.data.eastern = ['tunnel', 'crimson', 'ancient', 'piazza', 'port', 'beacon']
+    w.reset(505, 111, 1.2, false, true)
+    j.mark({ x: 284, z: 108 })
+  })
+  await p.waitForSelector('#ridge-view')
+  await tap('ridge-view')
+  for (const [width, height] of sizes) {
+    await p.setViewportSize({ width, height })
+    await p.waitForTimeout(170)
+    await layout('lighthouse-' + width, controls)
+    await tap('map-button')
+    await tap('letters-tab')
+    await tap('letter-blossom')
+    await layout('opened-letter-' + width, modal + ',#letter-art svg,#letter-name,#letter-stops')
+    if ([320, 390, 568].includes(width)) await shot('spring-letter-' + width)
+    await tap('resume')
   }
   assert.deepEqual(errors, [])
   assert.deepEqual(collisions, [])

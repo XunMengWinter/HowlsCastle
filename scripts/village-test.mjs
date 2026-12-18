@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { Walker } from '../src/walk.ts'
 import { Journey } from '../src/journey.ts'
 import { ground } from '../src/math.ts'
-import { boxes, distance, sites } from '../src/world.ts'
+import { boxes, distance, sites, shore } from '../src/world.ts'
 import { village, villageSolids, farmAt } from '../src/village.ts'
 import { flyingRadius, room } from '../src/collision.ts'
 
@@ -13,7 +13,10 @@ const sails = villageSolids.find((s) => s.kind === 'sails')
 assert(!room(sails) && !room(village.tower))
 assert(room(boxes.prairie, flyingRadius))
 assert(room(sites.bridge) && !room(sites.bridge, flyingRadius))
-assert(!room(farmAt(3, 0).tower))
+// East grid cell 3 is now at sea. Off-map farms on dry land still block passage.
+assert(!room(farmAt(-3, 0).tower))
+const offshore = farmAt(3, 0).tower
+assert(shore(offshore.x, offshore.z) < 0 && room(offshore))
 for (const fps of [15, 30, 60, 120]) {
   const w = new Walker()
   let impacts = 0, messages = 0
@@ -107,7 +110,7 @@ for (const fps of [15, 30, 60, 120]) {
   w.reset(0, 0, 0, true)
   run(90)
   assert(w.position.x > 240 && w.moving)
-  const farm = farmAt(3, 0)
+  const farm = farmAt(-3, 0)
   w.reset(farm.tower.x - 48, farm.tower.z, 0, true, true)
   run(22)
   assert(w.position.x < farm.tower.x && room(w.position))

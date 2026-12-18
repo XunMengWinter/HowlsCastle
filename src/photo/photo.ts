@@ -1,8 +1,10 @@
 import * as T from 'three'
 import type { Director } from '../camera'
 import { clamp, ground, v } from '../math'
+import type { cruisePlayer } from '../cruise/player'
 import type { Soundscape } from '../sound'
 import type { pasturePlayer } from '../pasture/player'
+import { books, places, visitAt } from '../east/trails'
 import { regionAt, regions } from '../world'
 import { stationAt, stations } from '../snow/terrain'
 import { hours } from '../revisit'
@@ -22,6 +24,7 @@ export function photography(
   sound: Soundscape,
   clear: () => void,
   prepare: (camera: T.PerspectiveCamera) => void,
+  cruise: ReturnType<typeof cruisePlayer>,
 ) {
   const panel = el('photo'),
     frame = el('viewfinder'),
@@ -151,18 +154,22 @@ export function photography(
     release()
     movie = pasture.active
     scene = movie ? pasture.shot!.scene : world
-    source.copy(movie ? pasture.shot!.cam : director.cam)
+    source.copy(movie ? pasture.shot!.cam : cruise.active ? cruise.rig.cam : director.cam)
     const w = director.walker
     if (movie) start.copy(pasture.shot!.actor.position).y += 9
-    else start.copy(director.target)
+    else start.copy(cruise.active ? cruise.rig.target : director.target)
     const here = director.mode === 3 ? source.position : w.position
     const region = w.exploring && regionAt(here)
     const spot = stationAt(here, 19)
     let name = '漫游'
-    if (movie || director.ridge === 'crest' || director.ridge === 'flock') name = '山脊牧场'
+    if (cruise.active) name = cruise.pilot.name
+    else if (movie || director.ridge === 'crest' || director.ridge === 'flock') name = '山脊牧场'
     else if (director.lakeView >= 0) name = regions.lake.name
     else if (region === 'snow') name = spot ? stations[spot].name : '北境雪山'
-    else if (region) name = regions[region].name
+    else if (region === 'blossom' || region === 'coast') {
+      const place = visitAt(here, 20)
+      name = place ? places[place].name : books[region].name
+    } else if (region) name = regions[region].name
     el('photo-place').textContent = name + ' · ' + hours[movie ? 1 : env.time]
     audio = sound.ctx?.state === 'running'
     if (audio) void sound.ctx!.suspend()

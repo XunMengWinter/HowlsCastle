@@ -1,3 +1,6 @@
+import { cruisePlayer } from './cruise/player'
+import { coastX } from './east/terrain'
+import { eastCountry } from './east'
 import { photography } from './photo/photo'
 import { snowCountry } from './snow'
 import { farmRange } from './pasture/explore'
@@ -51,20 +54,26 @@ async function main() {
   const { hull } = body
   scene.add(hull)
   const journey = new Journey()
-  const farms = hamlets(scene, journey, buildings)
-  const regions = regionsScene(scene, buildings, env, journey)
   const fx = effects(scene, hull, env),
     sound = new Soundscape(),
     director = new Director(cam, walker, renderer.domElement, hull)
+  const cruise = cruisePlayer(env, sound, journey, () => hud.clearInput())
+  const { scenery } = cruise
+  const farms = hamlets(scene, scenery, buildings)
+  const regions = regionsScene(scene, buildings, env, scenery)
   const range = farmRange(scene, sound)
   const mountains = snowCountry(scene, sound)
+  hull.traverse(part => part.layers.enable(2))
+  const east = eastCountry(scene, buildings, sound, scenery)
   const animate = rig(body.legs, hull, walker),
-    light = sky(scene, cloud, alpine, env, journey, range.art),
+    light = sky(scene, cloud, alpine, env, scenery, range.art),
     land = meadow(scene, env, range.art)
-  const hud = interfaceUI(director, env, sound, journey, () => { void pasture.enter() })
+  const hud = interfaceUI(director, env, sound, journey, () => { void pasture.enter() }, cruise.enter)
   const pasture = pasturePlayer(renderer, scene, sound, hud.clearInput, body, animate, fx.onHull, cloud)
-  const photo = photography(renderer, scene, director, pasture, env, sound, hud.clearInput, preparePhoto)
+  const photo = photography(renderer, scene, director, pasture, env, sound, hud.clearInput, preparePhoto, cruise)
   if (location.hash === '#pasture' || document.body.dataset.start === 'pasture') await pasture.enter()
+  else if (location.hash === '#cruise' || document.body.dataset.start === 'cruise') cruise.enter()
+  let watching = false
   let t = 0,
     prev = 0
   document.addEventListener('visibilitychange', () => {
@@ -73,13 +82,15 @@ async function main() {
   function preparePhoto(view: T.PerspectiveCamera) {
     // The lens can orbit behind the castle, outside the old camera's grass
     // tiles. Stream scenery at the frozen world instant, without a game tick.
-    const p = walker.position
-    const framed = director.ridge === 'crest' && view.position.distanceTo(cam.position) < 7
-    farms(view.position, t, env.night + env.sunset * .52, p, 0)
-    regions(journey.active, t, env.night, env.rain, p, view)
-    mountains(journey.active && !framed, walker, view, env, t, 0, true)
-    land(view.position, t, p, walker.feet, walker.flight, journey.active, framed, true)
-    light(0, t, view, p)
+    const actor = cruise.active ? cruise.pilot.actor : walker
+    const p = actor.position, now = cruise.active ? cruise.pilot.elapsed : t
+    const framed = !cruise.active && director.ridge === 'crest' && view.position.distanceTo(cam.position) < 7
+    farms(view.position, now, env.night + env.sunset * .52, p, 0)
+    regions(scenery.active, now, env.night, env.rain, p, view)
+    mountains(scenery.active && !framed, actor, view, env, now, 0, true)
+    east.update(scenery.active && !framed, actor, view, env, now, 0)
+    land(view.position, now, p, actor.feet, actor.flight, scenery.active, framed, true)
+    light(0, now, view, p)
     body.closeView(env.rain)
   }
   function frame(ms: number) {
@@ -88,6 +99,7 @@ async function main() {
     prev = ms
     if (photo.active) {
       photo.draw(document.hidden ? 0 : dt)
+      redraw = true
       markReady()
       return
     }
@@ -101,9 +113,14 @@ async function main() {
       if (redraw) draw()
       return
     }
-    t += dt
+    const changed = watching !== cruise.active
+    watching = cruise.active
+    if (watching && cruise.paused && !changed && !redraw && !cruise.dirty) return
+    const step = watching && cruise.paused ? 0 : dt
+    if (!watching) t += dt
     // Reduce fill cost on slower displays, with hysteresis to avoid oscillation.
-    if (t > 3 && delta < 0.25) {
+    const displayed = watching ? cruise.pilot.elapsed : t
+    if (displayed > 3 && delta < 0.25) {
       frames++
       elapsed += delta
       if (elapsed > 3) {
@@ -116,39 +133,53 @@ async function main() {
         frames = elapsed = 0
       }
     }
-    const driving = director.mode !== 3
-    const steer = driving
-      ? director.turn || +director.down('KeyA', 'ArrowLeft') - +director.down('KeyD', 'ArrowRight')
-      : 0
-    const forward = +director.down('KeyW', 'ArrowUp') - +director.down('KeyS', 'ArrowDown')
-    walker.throttle = driving ? director.stick.y || forward : 0
-    walker.vertical = driving ? +director.down('KeyE') - +director.down('KeyQ') : 0
-    if (driving && (forward || director.stick.y)) walker.moving = false
-    const boost = driving && director.down('ShiftLeft', 'ShiftRight')
     let impact = false
-    walker.step(dt, driving ? director.stick.x || steer : 0, boost, (p) => {
+    const touch = (p: T.Vector3) => {
       fx.land(p)
+      east.land(p)
       impact = true
-    })
+    }
+    if (watching) {
+      cruise.step(step, cam.aspect, touch)
+    } else {
+      const driving = director.mode !== 3
+      const steer = driving
+        ? director.turn || +director.down('KeyA', 'ArrowLeft') - +director.down('KeyD', 'ArrowRight')
+        : 0
+      const forward = +director.down('KeyW', 'ArrowUp') - +director.down('KeyS', 'ArrowDown')
+      walker.throttle = driving ? director.stick.y || forward : 0
+      walker.vertical = driving ? +director.down('KeyE') - +director.down('KeyQ') : 0
+      if (driving && (forward || director.stick.y)) walker.moving = false
+      const boost = driving && director.down('ShiftLeft', 'ShiftRight')
+      walker.step(dt, driving ? director.stick.x || steer : 0, boost, touch)
+    }
+    const actor = watching ? cruise.pilot.actor : walker
+    const view = watching ? cruise.rig.cam : cam
+    const clock = watching ? cruise.pilot.elapsed : t
     if (impact) sound.land()
-    body.wings(walker.flight)
-    animate(t)
-    const p = walker.position
-    director.update(dt, t)
-    hud.update(dt)
-    fx.update(dt, t, cam, walker.flight)
-    farms(cam.position, t, env.night + env.sunset * 0.52, p, dt)
-    regions(journey.active, t, env.night, env.rain, p, cam)
-    range.update(journey.active, walker, cam, t, dt, env)
-    mountains(journey.active && director.ridge !== 'crest', walker, cam, env, t, dt)
-    sound.update(t, env.rain, walker.flight)
-    land(cam.position, t, p, walker.feet, walker.flight, journey.active, director.ridge === 'crest')
-    light(t < 0.09 ? 5 : dt, t, cam, p)
-    body.update(cam, env, ratio, dt)
-    if (director.ridge) body.closeView(env.rain)
-    draw()
+    body.wings(actor.flight)
+    animate(clock, actor)
+    const p = actor.position
+    if (!watching) {
+      director.update(dt, t)
+      hud.update(dt)
+    }
+    const framed = !watching && director.ridge === 'crest'
+    fx.update(step, clock, view, actor.flight)
+    farms(view.position, clock, env.night + env.sunset * .52, p, step)
+    regions(scenery.active, clock, env.night, env.rain, p, view)
+    range.update(scenery.active, actor, view, clock, step, env)
+    mountains(scenery.active && !framed, actor, view, env, clock, step)
+    east.update(scenery.active && !framed, actor, view, env, clock, step)
+    const surf = scenery.active && p.x > 342 ? 1 - T.MathUtils.smoothstep(Math.abs(coastX(p.z) - p.x), 16, 96) : 0
+    if (step > 0) sound.update(clock, env.rain, actor.flight, surf)
+    land(view.position, clock, p, actor.feet, actor.flight, scenery.active, framed)
+    light(changed || clock < .09 ? 5 : watching ? step * .27 : step, clock, view, p)
+    body.update(view, env, ratio, step)
+    if (!watching && director.ridge) body.closeView(env.rain)
+    draw(view)
   }
-  function draw() {
+  function draw(cam = director.cam) {
     renderer.render(scene, cam)
     markReady()
   }

@@ -52,12 +52,13 @@ export class Soundscape {
     this.tone(179, 61, 0.15, 0.3, 'triangle')
     this.tone(650, 531, 0.037, 0.19, 'triangle', 0.11)
   }
-  update(t: number, rain: number, flight: Flight) {
+  update(t: number, rain: number, flight: Flight, coast = 0) {
     if (!this.enabled) return
     const now = this.ctx!.currentTime
     const rush = flight.spread * (0.13 + 0.021 * Math.abs(flight.velocity) +
       0.48 * flight.power * Math.max(0, sin(flight.beat)) ** 2)
-    this.wind!.gain.setTargetAtTime(0.18 + rain * 0.58 + 0.078 * sin(t * 0.46) + rush, now, 0.12)
+    const tide = coast * (.09 + .44 * (.5 + .5 * sin(t * 1.26 + .39 * sin(t * .61))) ** 3)
+    this.wind!.gain.setTargetAtTime(0.18 + rain * 0.58 + 0.078 * sin(t * 0.46) + rush + tide, now, 0.12)
     if (now < this.next) return
     const i = this.tick++ % 24
     const key = [0, 7, 12, 16, 19, 23, 14, 7, -3, 4, 9, 12, 16, 21, 19, 12, -5, 2, 7, 11, 14, 19, 16, 7][i]

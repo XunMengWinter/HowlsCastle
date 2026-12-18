@@ -1,3 +1,4 @@
+import { oldCherry, teaHouse, red, bridgeZ, halfSpan, clockTower, lightHouse, houses, lanternTrees, fleet, stacks, mooring } from './east/trails.ts'
 import { yard, keeper, wall, wallSpans, hay } from './pasture/range.ts'
 import { bellTower, chalet, crags } from './snow/terrain.ts'
 import { ground } from './math.ts'
@@ -33,7 +34,7 @@ export const gatePosts = [-1, 1].map((sign) => ({ x: gate.x, z: gate.z + sign * 
 export type Solid = Point & {
   kind: 'tower' | 'sails' | 'wall' | 'eaves' | 'rail' | 'lantern' |
     'farmhouse' | 'hay' | 'fence' | 'shepherd' | 'boathouse' | 'rock' | 'oak' | 'gate' | 'lintel' | 'barn' | 'silo' |
-    'chalet' | 'belfry' | 'crag'
+    'chalet' | 'belfry' | 'crag' | 'cherry' | 'teaHouse' | 'quay' | 'clock' | 'lighthouse' | 'town'
   yaw: number
   halfX: number
   halfZ: number
@@ -47,6 +48,18 @@ function round(kind: Solid['kind'], p: Point, radius: number, top: number): Soli
 function rect(kind: Solid['kind'], p: Point, halfX: number, halfZ: number, top: number): Solid {
   return { ...round(kind, p, 0, top), halfX, halfZ }
 }
+export const eastSolids: Solid[] = [
+  round('cherry', oldCherry, 5.7, ground(oldCherry.x, oldCherry.z) + 38),
+  ...lanternTrees.map(([x, z, h]) => round('cherry', { x, z }, h * .086, ground(x, z) + h * 1.25)),
+  rect('teaHouse', teaHouse, 9, 6.8, ground(teaHouse.x, teaHouse.z) + 12.8),
+  ...[-1, 1].map(side => rect('rail', { x: red.x, z: red.z + side * bridgeZ }, halfSpan, .41, 4.5)),
+  rect('quay', mooring, 10.3, 9.9, waterY + 4.2),
+  ...fleet.map(b => round('quay', b, b.size * .58, waterY + 1.1 + b.size * (b.name === 'Sailboat' ? 1.18 : .42))),
+  ...stacks.map(([x, z, r]) => round('rock', { x, z }, r * .66, waterY + r + 1)),
+  round('clock', clockTower, 6.9, ground(clockTower.x, clockTower.z) + 31),
+  round('lighthouse', lightHouse, 7.1, ground(lightHouse.x, lightHouse.z) + 35.4),
+  ...houses.map(p => ({ ...rect('town', p, p.width / 2, p.depth / 2, ground(p.x, p.z) + p.height + 2.6), yaw: p.yaw })),
+]
 export const regionSolids: Solid[] = [
   rect('chalet', chalet, 8.2, 6.4, ground(chalet.x, chalet.z) + 13),
   round('belfry', bellTower, 5.6, ground(bellTower.x, bellTower.z) + 21),

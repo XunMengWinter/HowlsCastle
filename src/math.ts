@@ -1,6 +1,7 @@
 import { mergePasture } from './pasture/range.ts'
 import { alpineHeight } from './snow/terrain.ts'
-import { shore, waterY, sites, deckY } from './world.ts'
+import { lakeShore, waterY, sites, deckY } from './world.ts'
+import { eastHeight } from './east/terrain.ts'
 import { Vector3, MathUtils } from 'three'
 export const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 export const { sin, cos, PI, hypot, abs, max, min } = Math,
@@ -30,15 +31,15 @@ export function ground(x: number, z: number) {
     (noise(x / 21 + 3, z / 21 + 4) - 0.5) * 1.15 +
     0.22 * sin(0.28 * x + 0.13 * z) * cos(0.21 * z)
   )
-  const d = shore(x, z)
-  if (d > 32) return alpineHeight(x, z, mergePasture(x, z, h))
+  const d = lakeShore(x, z)
+  if (d > 32) return eastHeight(x, z, alpineHeight(x, z, mergePasture(x, z, h)))
   const bank = waterY + 0.18 + MathUtils.smoothstep(d, 0, 10) * 1.2
     + (z > 15 && x > 134 ? 0.42 * MathUtils.smoothstep(d, -0.25, 1.4)
       * (1 - MathUtils.smoothstep(d, 2, 9)) : 0)
   const terrain = lerp(bank, h, MathUtils.smoothstep(d, 10, 32))
   const ramp = MathUtils.smoothstep(abs(x - sites.bridge.x), 11.25, 26)
   const side = MathUtils.smoothstep(abs(z - sites.bridge.z), 11.8, 14)
-  return lerp(deckY, terrain, max(ramp, side))
+  return eastHeight(x, z, lerp(deckY, terrain, max(ramp, side)))
 }
 export function normal(x: number, z: number, height = ground) {
   return v(height(x - 0.2, z) - height(x + 0.2, z), 0.4, height(x, z - 0.2) - height(x, z + 0.2)).normalize()

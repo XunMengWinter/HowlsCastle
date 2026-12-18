@@ -22,6 +22,27 @@ export class Flight {
   private approach = 0
   private duration = 0
 
+  // A route bookmark may be taken mid-braking or mid-descent. Keep the
+  // initial altitude so resuming does not start a second landing manoeuvre.
+  get snapshot() {
+    const { stage, time, height, velocity, climb, bank, pitch, beat, spread, power, compression, approach } = this
+    return { stage, time, height, velocity, climb, bank, pitch, beat, spread, power, compression, approach }
+  }
+  restore(state: Flight['snapshot']) {
+    const { stage, time, height, velocity, climb, bank, pitch, beat, spread, power, compression, approach } = state
+    if (!['ground', 'prepare', 'takeoff', 'fly', 'brake', 'descend', 'settle'].includes(stage) ||
+      ![time, height, velocity, climb, bank, pitch, beat, spread, power, compression, approach].every(Number.isFinite) ||
+      time < 0 || time > 1800 || height < 0 || height > 64 || approach < 0 || approach > 64 ||
+      Math.abs(velocity) > 17 || Math.abs(climb) > 12 || Math.abs(bank) > .4 || Math.abs(pitch) > .5 ||
+      spread < 0 || spread > 1 || power < 0 || power > 1 || Math.abs(compression) > 1 ||
+      ((stage === 'ground' || stage === 'prepare' || stage === 'settle') && height !== 0) ||
+      (stage === 'descend' && approach < 4)) throw Error('无效的飞行状态')
+    Object.assign(this, { stage, time, height, velocity, climb, bank, pitch, beat, spread, power, compression })
+    this.motor = velocity
+    this.approach = approach
+    this.duration = 1.8 + approach / 7
+  }
+
   get tuck() {
     return smooth(this.height, 0, foldHeight)
   }

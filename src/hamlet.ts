@@ -1,7 +1,7 @@
 import { cards } from './revisit'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Journey } from './journey'
+import type { SceneProgress } from './journey'
 import type { Buildings } from './buildings'
 import { axle, farmAt, millHeight, rotorAngle, rotorSize, stoneHeight, timberHeight, village, type Farm } from './village'
 import { boxes, distance, regionIds, inside, type Point } from './world'
@@ -86,7 +86,7 @@ function wayside(chest: Point) {
   return { group, lid, bell, brass, sparks }
 }
 
-export function hamlets(scene: T.Scene, journey: Journey, buildings: Buildings) {
+export function hamlets(scene: T.Scene, journey: SceneProgress, buildings: Buildings) {
   const farms = new Map<string, { farm: T.Group; rotor: T.Mesh }>()
   const windowPane = box(0.64, 0.94, 0.19)
   function spawn({ tower: b, houses }: Farm, landmark = false) {
@@ -148,7 +148,7 @@ export function hamlets(scene: T.Scene, journey: Journey, buildings: Buildings) 
     special.rotor.rotation.z = rotorAngle(t)
     for (const treasure of treasures) {
       const { group, id, point } = treasure
-      group.visible = journey.active && (id !== 'night' || journey.nightBox) && distance(p, point) < 225
+      group.visible = journey.active && !journey.cruising && (id !== 'night' || journey.nightBox) && distance(p, point) < 225
       if (!group.visible) continue
       const { lid, sparks, bell, brass } = treasure
       const opened = id === 'night' ? journey.data.cards.includes('forest') : journey.data.opened.includes(id)
@@ -174,7 +174,7 @@ export function hamlets(scene: T.Scene, journey: Journey, buildings: Buildings) 
           farms.set(key, spawn(farmAt(x, z)))
         const { farm, rotor } = farms.get(key)!
         rotor.rotation.z = 0.6 + t * 0.39
-        farm.visible = farm.position.distanceTo(p) < 245 && (!journey.active || !inside(farm.position))
+        farm.visible = farm.position.distanceTo(p) < 245 && (!journey.active || (farm.position.x <= 420 && !inside(farm.position)))
       }
     }
     farms.forEach(({ farm }, key) => {

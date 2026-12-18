@@ -17,10 +17,16 @@
       <header>
         <h1>哈尔的移动城堡</h1>
         <div><b></b>Howl’s Moving Castle<b></b></div>
-        <button id="journey" title="探索之旅 M">
-          <svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>
-          <span>开始探索</span>
-        </button>
+        <section id="entry-actions">
+          <button id="journey" title="探索之旅 M">
+            <svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>
+            <span>开始探索</span>
+          </button>
+          <button id="cruise-start" title="自动巡航 · 约 13 分钟循环 T">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h11a5 5 0 1 1 0 10H7a3 3 0 0 0 0 6h2M13 2l4 4-4 4"/><circle cx="4" cy="6" r="2.5"/></svg>
+            自动巡航
+          </button>
+        </section>
       </header>
       <div id="travel" hidden>
         <div id="radar">
@@ -40,7 +46,7 @@
         <div id="discovery" role="status" hidden>
           <span id="announcement"></span><button id="receipt" hidden></button>
         </div>
-        <button id="unlock" aria-label="开启" hidden>开启 <kbd>B</kbd></button>
+        <button id="unlock" aria-label="开启" hidden><span id="action-label">开启</span> <kbd>B</kbd></button>
       </div>
       <aside>
         <button id="photo-open" class="round" aria-label="旅途摄影" title="旅途摄影 K"></button>
@@ -79,6 +85,26 @@
     </main>
     <button id="hide" class="round" aria-label="隐藏界面" title="隐藏界面 H" hidden></button>
     <div id="toast" hidden></div>
+    <section id="cruise" aria-label="自动巡航" tabindex="-1" hidden>
+      <div id="cruise-placeplate">
+        <span id="cruise-summary"></span>
+        <div><b id="cruise-number"></b><strong id="cruise-place"></strong></div>
+        <span id="cruise-detail"></span>
+      </div>
+      <div id="cruise-bar" role="group" aria-label="巡航控制">
+        <button id="cruise-play" aria-label="暂停巡航" title="暂停巡航 P"></button>
+        <button id="cruise-route" title="查看巡航路线 M">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg>
+          路线
+        </button>
+        <button id="cruise-look" aria-label="切换跟随视角" title="切换镜头 C"></button>
+        <button id="cruise-photo" aria-label="巡航摄影" title="旅途摄影 K"></button>
+        <button id="cruise-audio" aria-label="开启声音" title="声音 V"></button>
+        <button id="cruise-full" aria-label="切换全屏" title="全屏 F"></button>
+        <button id="cruise-close" aria-label="退出巡航" title="退出巡航 Esc">退出</button>
+      </div>
+      <div id="cruise-track"><i id="cruise-progress"></i></div>
+    </section>
     <section id="pasture" hidden aria-label="山脊牧场">
       <div id="pasture-stage"></div>
       <div id="pasture-status" role="status"></div>
@@ -138,9 +164,11 @@
         <dd>E / Q</dd>
         <dt>加速 · 切换巡航</dt>
         <dd>Shift / P</dd>
+        <dt>自动巡航 · 返回</dt>
+        <dd>T / Esc</dd>
         <dt>切换视角 · 回到城堡</dt>
         <dd>C / R</dd>
-        <dt>牧场 · 雪山取景</dt>
+        <dt>沿途取景 · 跟随</dt>
         <dd>J</dd>
         <dt>旅途摄影 · 快门 · 返回</dt>
         <dd>K / 空格 / Esc</dd>
@@ -150,18 +178,20 @@
         <dd>M</dd>
         <dt>远眺湖面 · 码头 · 白石岬</dt>
         <dd>L</dd>
-        <dt>落地靠近木箱后开启</dt>
+        <dt>开启木箱 · 灯塔发信</dt>
         <dd>B</dd>
         <dt>声音 · 全屏 · 隐藏界面</dt>
         <dd>V / F / H</dd>
       </dl>
       <p>默认自动行走。按 W / S 或推摇杆切换手动驾驶，松开后停步或悬停。飞行时用 E / Q 或右侧箭头升降。沿小径过石桥，飞过水面请到岸边降落。自由探索时只控制镜头，用 WASD 或方向键移动。</p>
       <p>探索中按 L 依次查看花湖远眺、蓝顶码头和白石岬，也可在视角菜单里直接选择。观景会暂停巡航，按 R 或点罗盘返回城堡。</p>
+      <p>按 T 或选「自动巡航」，沿一日环游路线连续观景，约 13 分钟一圈。P 或空格暂停，M 看路线，点编号或站名跳转，C 切换镜头，K 拍照，H 隐藏控制栏，T 或 Esc 回到原处。巡航会记住上次的位置，独立于探索进度。</p>
       <p>收下各区邮票后，按 M 翻阅旅行邮册。点地图上的时段图标也能查看重访线索。切换到对应时段，停步、悬停或打开夜间木箱，就能收录明信片。四张集齐后，邮册会盖上「四时留影」纪念章。</p>
       <p>探索中按 M 选择「牧场指路」。从风车村西侧沿土路向北，经过羊群再上山脊。落地收集两处足迹，在羊群旁或山脊上按 J 切换机位，仍可驾驶。再按 J 回到跟随。</p>
       <p>在地图选「雪山指路」，从牧场山脊向北，沿红白雪标前进。在雪松驿站、冰镜湖和风铃峰落地，按 J 切换机位。集齐三处足迹后，可在地图选「东坡返程」。</p>
       <p>按 G 或从视角菜单选「山脊牧场」可暂停旅程，单独观景。轻触或移动鼠标显示控制栏，拖动取景，双指或滚轮缩放。按 P 暂停，C 切换构图，R 重看，Esc 回到原来的旅程。</p>
       <p>按 K 或点相机暂停取景。拖动环绕，也可改为平移。轻点画面对焦，滚轮或双指调整焦距，选择「景深」调节虚化。WASD 移动，Q / E 升降，R 复位，H 隐藏界面。按空格或点快门保存无界面的 PNG，按 Esc 返回原处。</p>
+      <p>在地图选「樱花谷」或「海边小镇」，沿金色虚线驾驶。从桥中线步行过溪，在两端空地起降。望潮灯塔旁落地后按 B 或点「发送灯号」，等白帆回应。各地三处足迹需要落地取得，可在「远方来信」查看明信片。靠近取景点按 J，按 K 拍照。</p>
       <p class="credit">
         更多 AI 编程实战与互动作品 ·
         <a href="https://aicoding101.app" target="_blank" rel="noopener noreferrer">aicoding101.app</a>
@@ -178,16 +208,36 @@
         <div class="tabs">
           <button id="map-tab">世界地图</button>
           <button id="album-tab">旅行邮册</button>
+          <button id="letters-tab">远方来信</button>
         </div>
         <div id="counts"></div>
         <div id="chart">
-          <canvas id="world" aria-label="四区与北境雪山地图，点击标记目的地"></canvas>
-          <div id="moments"></div>
-          <button id="pasture-route" title="标记山脊牧场路线"></button>
-          <button id="snow-route" title="标记雪山路线"></button>
-          <div class="north">N<br/>✧</div>
-          <button id="locate">◎ 定位城堡</button>
-          <button id="unmark" hidden>取消标记</button>
+          <div id="trips" role="group" aria-label="选择旅行路线">
+            <button id="pasture-route" title="标记山脊牧场路线"></button>
+            <button id="snow-route" title="标记雪山路线"></button>
+            <button id="blossom-route" title="沿花径前往樱花谷"></button>
+            <button id="coast-route" title="沿海岸前往小镇"></button>
+          </div>
+          <div id="map-frame">
+            <canvas id="world" aria-label="世界地图，点击标记目的地"></canvas>
+            <div id="moments"></div>
+            <div class="north">N<br/>✧</div>
+            <button id="locate">◎ 定位城堡</button>
+            <button id="unmark" hidden>取消标记</button>
+          </div>
+        </div>
+        <div id="letters" hidden>
+          <div id="letter-choices">
+            <button id="letter-blossom">樱花谷</button>
+            <button id="letter-coast">海边小镇</button>
+          </div>
+          <div id="letter-art"></div>
+          <div id="letter-story">
+            <h2 id="letter-name"></h2>
+            <p id="letter-verse"></p>
+            <div id="letter-stops"></div>
+            <button id="letter-go"></button>
+          </div>
         </div>
         <div id="album" hidden>
           <div id="stamp-list"></div>
@@ -234,6 +284,21 @@
           <button id="resume" class="gold">继续旅行</button>
         </div>
       </section>
+    </dialog>
+    <dialog id="cruise-map" aria-label="巡航路线">
+      <div id="cruise-atlas">
+        <div id="cruise-card"></div>
+        <div id="cruise-plan">
+          <h2>巡航路线</h2>
+          <p>点击编号或站名，从该处开始巡航</p>
+          <ol id="cruise-index"></ol>
+        </div>
+      </div>
+      <div id="cruise-actions">
+        <small id="cruise-memory"></small>
+        <button id="cruise-begin" data-jump="-1">从头出发</button>
+        <button id="cruise-resume" autofocus>返回巡航</button>
+      </div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

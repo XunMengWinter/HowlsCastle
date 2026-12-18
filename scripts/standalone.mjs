@@ -55,3 +55,4 @@ console.log('Offline HTML', size, 'bytes ·', (size / 2 ** 20).toFixed(2), 'MiB'
 if (size > 12 * 2 ** 20) console.warn('离线文件超过 12 MiB 建议值')
 writeFileSync('哈尔的移动城堡.html', html)
 writeFileSync('山脊牧场.html', html.replace('<body>', '<body data-start="pasture">'))
+writeFileSync('自动巡航.html', html.replace('<body>', '<body data-start="cruise">'))

@@ -17,10 +17,10 @@ export async function lab(fixed = false, options = {}) {
         if (!id.endsWith('/src/main.ts')) return
         return code
           .replace('let t = 0,', `window.lab = {
-            walker, director, renderer, scene, journey, hud, env, pasture,
+            walker, director, renderer, scene, journey, hud, env, pasture, cruise,
             tick: (dt) => frame(prev + 1000 * dt), rewind: () => { t = 0 }
           }; let t = 0,`)
-          .replace('if (t > 3 &&', fixed ? 'if (false &&' : 'if (t > 3 &&')
+          .replace('if (displayed > 3 &&', fixed ? 'if (false &&' : 'if (displayed > 3 &&')
           .replace('const driving =', 'window.pilot?.(dt); const driving =')
           .replace('renderer.render(scene, cam)', 'renderer.render(scene, cam); window.sample?.(performance.now())')
       },

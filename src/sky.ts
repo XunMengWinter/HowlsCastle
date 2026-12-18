@@ -1,6 +1,6 @@
 import type { RangeArt } from './pasture/explore'
 import * as T from 'three'
-import type { Journey } from './journey'
+import type { SceneProgress } from './journey'
 import { v, lerp, damp, cos, sin, noise, tau } from './math'
 export type Atmos = {
   time: number
@@ -32,7 +32,7 @@ function reflections(map: T.Texture) {
   return texture
 }
 
-export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmos, journey: Journey, art: RangeArt) {
+export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmos, journey: SceneProgress, art: RangeArt) {
   alpine.wrapS = T.MirroredRepeatWrapping
   const sun = new T.DirectionalLight(),
     hemi = new T.HemisphereLight()
@@ -44,6 +44,8 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
   sun.shadow.radius = 2
   const fog = (scene.fog = new T.FogExp2(0xc8e6ef, 0.005))
   scene.add(sun, sun.target, hemi)
+  sun.layers.enable(2)
+  hemi.layers.enable(2)
   scene.environment = reflections(map)
   map.wrapS = T.MirroredRepeatWrapping
   const u = {
@@ -53,6 +55,7 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     pastureSky: art.peaks,
     valley: { value: 0 },
     highlands: { value: 0 },
+    coast: { value: 0 },
     clock: { value: 0 },
     night: { value: 0 },
     dawn: { value: 0 },
@@ -70,7 +73,7 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
       uniforms: u,
       vertexShader: `varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}`,
       fragmentShader: `
-  uniform sampler2D pastureSky;uniform float valley,highlands;
+  uniform sampler2D pastureSky;uniform float valley,highlands,coast;
   uniform sampler2D cloud,alpine;uniform float lake;uniform float clock,night,dawn,dusk,storm,haze;
   uniform float snow;
   uniform vec3 horizon;
@@ -81,8 +84,8 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     float a=atan(-d.x,-d.z);
     float h=max(0.,asin(d.y));
     vec2 uv=vec2(.5+(a-.89)*.63662+clock*.00165,h*1.56+.017);
-    vec3 day=texture2D(cloud,uv).rgb;
-    day=mix(day,vec3(.066,.32,.74),smoothstep(.57,.94,h));
+    vec3 day=textureLod(cloud,uv,1.).rgb;
+    day=mix(day,vec3(.066,.32,.74),smoothstep(.48,.638,h));
     day=mix(day,vec3(.56,.78,.90),1.-smoothstep(-.06,.035,d.y));
     // Two mirrored repeats around the horizon, fixed to the compass.
     float presence=lake*(1.-smoothstep(.25,.42,h));
@@ -103,7 +106,9 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
       ridge=mix(ridge,alpineSky,north);
       presence=max(north,presence);
     }
+    presence*=1.-coast*smoothstep(-.68,.32,d.x);
     day=mix(day,ridge,presence);
+    day=mix(day,vec3(.74,.864,.95),coast*(1.-smoothstep(.002,.056,d.y)));
     float c=smoothstep(.39,1.,day.r);
     float low=exp(-h*4.);
     vec3 sky=mix(vec3(.205,.24,.55),vec3(1.,.55,.32),low);
@@ -119,17 +124,19 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     float star=1.-smoothstep(.008,.095,length(fract(st)-.5));
     dark+=step(.935,n)*star*(.64+.34*sin(clock*1.7+n*500.))*(1.-.84*c);
     vec3 col=mix(day,dark,night);
-    float m=distance(d,normalize(vec3(-.934,.24,-.36)));
+    float m=distance(d,normalize(mix(vec3(-.934,.24,-.36),vec3(.946,.128,.30),coast)));
     col+=vec3(1.,.81,.45)*(dusk+dawn)*(.8*exp(-m*4.)+.78*(1.-smoothstep(.026,.029,m)));
     col+=vec3(.85,.94,1.)*night*(.26*exp(-m*10.)+1.-smoothstep(.021,.022,m));
     col=mix(col,vec3(.37,.49,.59)*(.6+.5*day.g)*(1.-.68*night),storm*.9);
     col=mix(col,vec3(.88,.92,.94)*(1.-.69*night),haze*.78);
-    col=mix(col,horizon,snow*(1.-smoothstep(.01,.23,d.y)));
+    float seaHaze=coast*min(1.,storm+haze)*(1.-smoothstep(.0,.14,d.y));
+    col=mix(col,horizon,max(seaHaze,snow*(1.-smoothstep(.01,.23,d.y))));
     gl_FragColor=sRGBTransferEOTF(vec4(col,1.));
     #include <colorspace_fragment>
   }`,
     }),
   )
+  dome.layers.enable(2)
   dome.renderOrder = -5
   scene.add(dome)
   const peaks = new T.Group()
@@ -226,7 +233,9 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     u.dusk.value = sunset
     u.storm.value = rain + snow * 0.59
     u.haze.value = mist + snow * 0.38
-    const highlands = journey.active ? T.MathUtils.smoothstep(-cam.position.z, 101, 184) : 0
+    const coast = journey.active ? T.MathUtils.smoothstep(Math.max(cam.position.x, p.x), 305, 389) : 0
+    u.coast.value = coast
+    const highlands = journey.active ? T.MathUtils.smoothstep(-cam.position.z, 101, 184) * (1 - T.MathUtils.smoothstep(cam.position.x, 145, 230)) : 0
     u.highlands.value = highlands * art.amount.value
     u.lake.value = journey.active ? Math.max(highlands, 1 - T.MathUtils.smoothstep(
       Math.hypot(cam.position.x - 184, cam.position.z - 63), 64, 125)) : 0
@@ -249,13 +258,16 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     u.horizon.value.copy(fog.color).convertLinearToSRGB()
     const longLens = cam instanceof T.PerspectiveCamera && cam.view?.enabled
     const weather = mist * .01 + rain * .0065 + snow * .008
-    fog.density = lerp(fog.density, pal[6] + .003 * u.lake.value - .0037 * highlands +
-      (longLens ? .5 : 1) * weather, k)
-    peaks.visible = u.lake.value < 1
+    // The harbour camera is across the water, nearly twice as far from
+    // the castle as the driving camera. Keep its silhouette legible in fog.
+    const acrossBay = coast * T.MathUtils.smoothstep(cam.position.distanceTo(p), 49, 93)
+    const exposure = longLens ? .5 : 1 - .78 * acrossBay
+    fog.density = lerp(fog.density, pal[6] + .003 * u.lake.value - .0037 * highlands + exposure * weather, k)
+    peaks.visible = u.lake.value < 1 && coast < 1
     ridges.forEach((mat, i) => {
       mat.color.setScalar(0.65 - 0.22 * night)
       mat.emissive.copy(fog.color).multiplyScalar((i ? 0.31 : 0.405) + snow * 0.4)
-      mat.opacity = (1 - u.lake.value) * (i ? 0.81 : 0.82) * Math.max(0, 1 - 0.96 * mist - 0.8 * rain - 0.32 * dawn - 0.66 * snow)
+      mat.opacity = (1 - coast) * (1 - u.lake.value) * (i ? 0.81 : 0.82) * Math.max(0, 1 - 0.96 * mist - 0.8 * rain - 0.32 * dawn - 0.66 * snow)
     })
   }
 }

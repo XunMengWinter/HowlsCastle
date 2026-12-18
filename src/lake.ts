@@ -1,6 +1,6 @@
 import { waterline } from './landmarks'
 import { cards, watchSeconds } from './revisit'
-import type { Journey } from './journey'
+import type { SceneProgress } from './journey'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { shore, streamBed, waterY } from './world'
@@ -9,7 +9,7 @@ import type { Atmos } from './sky'
 
 // The virtual camera sees the same peaks, clouds, trees and moving castle.
 // Skip the dense, subpixel meadow blades (layer 1) and reuse existing shadows.
-export function lake(parent: T.Group, env: Atmos, journey: Journey) {
+export function lake(parent: T.Group, env: Atmos, journey: SceneProgress) {
   const geo = new T.PlaneGeometry(136, 180, 136, 180)
   const p = geo.attributes.position
   const bank = new Float32Array(p.count)

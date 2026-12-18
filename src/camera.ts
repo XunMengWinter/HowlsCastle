@@ -1,12 +1,23 @@
 import { atCrest, atFarm, valleyEye } from './pasture/range'
 import { stationAt, stations, type Station } from './snow/terrain'
+import { places, visitAt, type Place } from './east/trails'
 import { PerspectiveCamera, Vector2, Raycaster, Group } from 'three'
 import { v, cos, sin, ground, clamp } from './math'
 import type { Walker } from './walk'
+// Position, offset from the stop and half-height of the frame at unit depth.
+const viewpoints: Record<Place, number[]> = {
+  tunnel: [165, 5, -106, 4, 7, -1, .347],
+  crimson: [263, 4, -55, 0, 6, 0, .33],
+  ancient: [345, 6, -63, -6, 14, -24, .381],
+  piazza: [441, 10, -44, -9, 10, 12, .418],
+  port: [531, 18, 54, 15, 5, 1, .326],
+  beacon: [493, 10, 42, 15, 12, 2, .348],
+}
+function easternView(id: string): id is Place { return id in places }
 export class Director {
   mode = 0
   lakeView = -1
-  ridge: false | 'crest' | 'flock' | Station = false
+  ridge: false | 'crest' | 'flock' | Station | Place = false
   private ridgeZoom = 1
   az = 0.89
   tilt = -0.085
@@ -153,11 +164,26 @@ export class Director {
     if (!w.exploring || w.flight.height >= 16) return false
     if (atCrest(w.position)) return 'crest' as const
     if (atFarm(w.position) && w.flight.height < 5) return 'flock' as const
-    return stationAt(w.position, 19) ?? false
+    return visitAt(w.position, 20) ?? stationAt(w.position, 19) ?? false
   }
   private frameRidge() {
     const { cam, walker: w } = this
     const aspect = cam.aspect
+    if (this.ridge && easternView(this.ridge)) {
+      const place = places[this.ridge]
+      const [x, y, z, dx, dy, dz, angle] = viewpoints[this.ridge]
+      cam.position.set(x, Math.max(y, ground(x, z) + 1.6), z)
+      const gap = Math.hypot(w.position.x - place.x, w.position.z - place.z)
+      this.target.set(place.x + dx + .38 * (w.position.x - place.x), dy + .37 * w.flight.height,
+        place.z + dz + .38 * (w.position.z - place.z))
+      const horizontal = this.ridge === 'piazza' ? .655 : .49
+      const field = Math.max(angle, (horizontal + gap * .009) / aspect)
+      cam.fov = clamp(2 * Math.atan(field / this.ridgeZoom) * 180 / Math.PI, 20, 113)
+      cam.lookAt(this.target)
+      cam.updateProjectionMatrix()
+      this.angle = Math.atan2(x - this.target.x, z - this.target.z)
+      return
+    }
     if (this.ridge && this.ridge !== 'crest' && this.ridge !== 'flock') {
       const lookout = this.ridge
       const site = stations[lookout]

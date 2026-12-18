@@ -1,4 +1,6 @@
 import { pastureRoute } from './pasture/directions'
+import { backToLake, books, destination, districtOf, districts, easternZone, nextVisit, places, touring, wayBack, type District } from './east/trails'
+import { illustration } from './east/letters'
 import { isCrestTarget, isPastureTarget, nextStop } from './pasture/range'
 import { alpineTarget, descentEnd, nextStation, returning, stations, stationTarget } from './snow/terrain'
 import { atlas } from './atlas'
@@ -23,12 +25,13 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
   const book = el('book') as HTMLDialogElement
   const map = atlas(j, w, (p) => {
     j.mark(p)
-    if ((isPastureTarget(p) || alpineTarget(p)) && d.mode === 3) view(4)
+    if ((isPastureTarget(p) || alpineTarget(p) || touring(p)) && d.mode === 3) view(4)
     info()
   })
   const original = el('postage').innerHTML
   let selected: Region = 'prairie'
-  let pending: Region | undefined
+  let pending: Region | District | undefined
+  let letter: District = 'blossom'
   const print = el('print') as HTMLButtonElement
   function enlarge(on: boolean) {
     el('album').classList.toggle('enlarged', on)
@@ -89,7 +92,7 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     el('travel').hidden = !j.active
     document.body.classList.toggle('exploring', j.active)
   }
-  function announce(value: string, duration = 2, card?: Region) {
+  function announce(value: string, duration = 2, card?: Region | District) {
     if (el('hud').hidden) return
     if (pending && notice > 0 && !card) return
     pending = card
@@ -101,10 +104,17 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
   }
   el('receipt').onclick = () => {
     if (!pending) return
+    if (pending === 'blossom' || pending === 'coast') return showLetter(pending)
     selected = pending
     page(true)
   }
   function deliver() {
+    const greeting = j.newLetter
+    j.newLetter = undefined
+    if (greeting) {
+      letter = greeting
+      announce('收到「' + books[letter].letter + '」· 查看', 6, letter)
+    }
     const id = j.newCard
     j.newCard = undefined
     if (!id || j.celebration || el('hud').hidden) return
@@ -118,6 +128,8 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     el('discovery').hidden = true
     el('pages').hidden = !pages
     el('welcome').hidden = pages
+    el('letters').hidden = true
+    el('letters-tab').setAttribute('aria-pressed', 'false')
     if (!book.open) book.showModal()
   }
   function close() {
@@ -151,7 +163,7 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     d.az = -Math.PI / 2 - (d.cam.aspect < 0.9 ? -0.12 : 0.09)
     chime = region = 0
     entry()
-    if (fresh) announce('向东去风车村 · 地图可选牧场与雪山', 4)
+    if (fresh) announce('向东去风车村 · 打开地图选择路线', 4)
     else if (j.adjusted) announce('落脚点已调整到附近空地', 4)
     else announce('继续旅行 · 按 W 或推摇杆启程')
   }
@@ -174,21 +186,66 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     view(0)
     d.blend = 0
   }
+  function showLetter(id: District) {
+    show(true)
+    letter = id
+    el('souvenir').hidden = el('album').hidden = el('chart').hidden = true
+    el('letters').hidden = false
+    for (const tab of ['album-tab', 'map-tab']) el(tab).setAttribute('aria-pressed', 'false')
+    el('letters-tab').setAttribute('aria-pressed', 'true')
+    for (const district of districts) el('letter-' + district).setAttribute('aria-pressed', String(id === district))
+    const item = books[id], missing = nextVisit(id, j.data.eastern)
+    el('letter-art').innerHTML = illustration(id, !!missing)
+    el('letters').classList.toggle('sealed', !!missing)
+    text('letter-name', item.letter)
+    text('letter-verse', missing ? '落地走过三站，就能拆开这封信。' : item.verse)
+    el('letter-stops').innerHTML = item.stops.map(stop => '<span class="' + (j.data.eastern.includes(stop) ? 'seen' : '') + '">' +
+      (j.data.eastern.includes(stop) ? '✓ ' : '○ ') + places[stop].name + '</span>').join('')
+    text('letter-go', missing ? '指路 · ' + places[missing].name : '再访' + item.name)
+    info()
+    text('map-tip', j.temporary ? temporary :
+      '已收来信 ' + districts.filter(k => !nextVisit(k, j.data.eastern)).length + '/2 · 足迹单独记录')
+  }
+  el('letters-tab').onclick = () => showLetter(letter)
+  el('letter-go').onclick = () => guideEast(letter, false)
+  for (const district of districts) {
+    el('letter-' + district).onclick = () => showLetter(district)
+    el(district + '-route').onclick = () => guideEast(district, true)
+  }
+  const eastReturn = () => easternZone(w.position.x, w.position.z) === 'coast' && !nextVisit('coast', j.data.eastern)
+  function guideEast(id: District, returnAllowed: boolean) {
+    const next = nextVisit(id, j.data.eastern)
+    const home = id === 'coast' && returnAllowed && eastReturn()
+    j.mark(home ? wayBack : places[next ?? books[id].stops[0]])
+    if (d.mode === 3 || d.ridge) view(4)
+    page(false)
+  }
   function info() {
     const { visited, found, opened, target } = j.data
     text('counts', '区域 ' + visited.length + '/4　地标 ' + found.length + '/8　邮票 ' + opened.length +
       '/4　明信片 ' + j.data.cards.length + '/4')
     el('unmark').hidden = !target
     text('pasture-route', '牧场指路 · ' + j.data.pasture.length + '/2')
-    const down = w.position.z < -120 && !nextStation(j.data.snow)
+    const down = w.position.z < -120 && !easternZone(w.position.x, w.position.z) && !nextStation(j.data.snow)
     text('snow-route', (down ? '东坡返程' : '雪山指路') + ' · ' + j.data.snow.length + '/3')
     el('snow-route').setAttribute('aria-pressed', String(alpineTarget(target)))
     el('pasture-route').setAttribute('aria-pressed', String(isPastureTarget(target)))
+    const spot = destination(target)
+    for (const district of districts) {
+      const item = books[district]
+      const count = item.stops.filter(key => j.data.eastern.includes(key)).length
+      const returning = district === 'coast' && eastReturn()
+      const route = el(district + '-route')
+      text(route.id, (returning ? '湖岸返程' : item.name) + ' · ' + count + '/3')
+      route.setAttribute('aria-pressed', String(spot ? districtOf(spot) === district : district === 'coast' && backToLake(target)))
+    }
     const tip = target ? '目的地 · ' + Math.round(distance(w.position, target)) + ' 米　点击其他位置可更换' :
       '点击地图标记目的地 · 拖动平移 · 滚轮或双指缩放'
     const albumTip = j.data.cards.length === regionIds.length ? '四时留影 · 点击明信片放大或缩小' :
       j.data.cards.length ? '选择地区，点击已收录的明信片放大或缩小' : '选择地区，查看邮票和重访线索'
-    const instructions = returning(target) ? '顺东坡下山 · 从溪源回到风车草原' :
+    const instructions = spot ?
+      (districtOf(spot) === 'blossom' ? '沿花径步行过红桥 · 三站落地收信' : '沿海岸抵达灯塔 · 三站落地收信') :
+      backToLake(target) ? '向西沿滨海道路返回白石岬附近' : returning(target) ? '顺东坡下山 · 从溪源回到风车草原' :
       alpineTarget(target) ? '沿红白雪标前进 · 在三处缓坡落地留足迹' :
       isPastureTarget(target) ? '沿金色虚线驾驶 · 羊群和山脊均需落地' : tip
     text('map-tip', j.temporary ? temporary : el('album').hidden ? instructions : albumTip)
@@ -202,7 +259,7 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     el('map-tab').setAttribute('aria-pressed', String(!album))
     if (album) select(selected)
     info()
-    if (!album) isPastureTarget(j.data.target) || alpineTarget(j.data.target) ? map.showTrail() : map.center()
+    if (!album) isPastureTarget(j.data.target) || alpineTarget(j.data.target) || touring(j.data.target) ? map.showTrail() : map.center()
   }
   el('locate').onclick = () => map.center(true)
   el('pasture-route').onclick = () => {
@@ -213,7 +270,7 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
   }
   el('snow-route').onclick = () => {
     const next = nextStation(j.data.snow)
-    j.mark(next ? stations[next] : w.position.z < -120 ? descentEnd : stations.summit)
+    j.mark(next ? stations[next] : w.position.z < -120 && !easternZone(w.position.x, w.position.z) ? descentEnd : stations.summit)
     if (d.mode === 3 || d.ridge) view(4)
     info()
     map.showTrail()
@@ -247,6 +304,14 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     text('map-tip', '已发现全部地标，集齐四枚邮票')
   }
   function open() {
+    if (j.canSignal(w)) {
+      if (j.flash(w)) {
+        sound.tone(698, 698, .13, .65)
+        sound.tone(930, 929, .12, .74, 'sine', .54)
+        announce('灯塔发出灯号 · 留意海上的白帆', 2.4)
+      }
+      return
+    }
     if (!j.open(w)) return
     el('unlock').hidden = el('condition').hidden = el('bells').hidden = true
     sound.tone(660, 660, 0.18, 1.5)
@@ -304,7 +369,7 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
       }
       if (e.code === 'KeyJ' && j.active) {
         if (!e.repeat && (d.canFrameRidge || d.ridge)) el('ridge-view').click()
-        else if (!e.repeat) announce('请先到牧场或雪山取景点 · 地图可指路')
+        else if (!e.repeat) announce('请先到路线取景点 · 地图可指路')
         return true
       }
       if (e.code === 'KeyB' && !e.repeat && !el('hud').hidden) open()
@@ -323,6 +388,10 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
       region -= dt
       el('region').hidden = region <= 0 || el('hud').hidden
       const messages = events.filter((value) => value !== arrival)
+      if (messages.includes('海上的白帆回了灯号')) {
+        sound.tone(294, 291, .16, 1.49, 'triangle')
+        sound.tone(440, 437, .1, 1.23, 'sine', .23)
+      }
       if (messages.length) announce(messages.join(' · '))
       notice -= dt
       if (notice <= 0 || el('hud').hidden) {
@@ -334,24 +403,32 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
       const target = back ?? j.data.target
       el('course').hidden = !target
       if (target) {
-        if (!back && (isPastureTarget(target) || alpineTarget(target))) {
+        if (!back && (isPastureTarget(target) || alpineTarget(target) || touring(target))) {
           const point = w.flight.airborne ? target : pastureRoute(w.position, target)[0]
           const station = stationTarget(target)
-          const name = point !== target ? '下一路口' : station ? stations[station].name :
+          const site = destination(target)
+          const name = point !== target ? '下一路口' : site ? places[site].name :
+            backToLake(target) ? '白石岬' : station ? stations[station].name :
             returning(target) ? '溪源' : isCrestTarget(target) ? '山脊' : '羊群'
-          const land = w.flight.airborne && !returning(target) && distance(w.position, target) < 14
-          text('course', name + ' · ' + (land ? '请在空地降落' : bearing(point)))
+          const land = w.flight.airborne && !returning(target) && !backToLake(target) && distance(w.position, target) < 14
+          text('course', name + ' · ' + (land ? site === 'crimson' ? '从桥头步行上桥' : '请在空地降落' : bearing(point)))
         } else text('course', (back ? '返回' + back.name : '目的地') + ' · ' + bearing(target))
       }
       const frame = d.canFrameRidge
       el('ridge-view').hidden = !frame && !d.ridge
       if (frame || d.ridge) text('ridge-view', (d.ridge ? '回到跟随' : frame === 'flock' ? '羊群近景' :
-        frame === 'crest' || !frame ? '山脊远眺' : stations[frame].name + '取景') + keyHint)
+        frame === 'crest' || !frame ? '山脊远眺' :
+        (frame in places ? places[frame as keyof typeof places].name :
+          stations[frame as keyof typeof stations].name) + '取景') + keyHint)
       const nearby = j.nearby(w)
       const moment = j.revisit.near
       el('condition').hidden = !moment || !!nearby
       if (moment && !nearby) text('condition', condition(moment))
-      el('unlock').hidden = !j.canOpen(w)
+      const beacon = j.canSignal(w)
+      const action = beacon ? '发送灯号' : '开启'
+      text('action-label', action)
+      if (el('unlock').ariaLabel !== action) el('unlock').ariaLabel = action
+      el('unlock').hidden = beacon ? j.signal > 0 : !j.canOpen(w)
       el('bells').hidden = !nearby
       el('volatile').hidden = !j.temporary
       if (nearby) {

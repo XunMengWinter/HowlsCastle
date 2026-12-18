@@ -59,6 +59,15 @@ try {
   assert.equal(count('lake.glb'), 1)
   assert.equal(count('enamel-8k.webp'), +capable)
   await p.keyboard.press('m')
+  for (const stop of ['blossom', 'coast']) {
+    await p.locator('#' + stop + '-route').click()
+    assert.equal(await p.locator('#' + stop + '-route').getAttribute('aria-pressed'), 'true')
+    await shot(stop + '-route')
+  }
+  await p.locator('#letters-tab').click()
+  await p.locator('#letter-coast').click()
+  assert.equal(await p.locator('#letter-name').innerText(), '潮汐来信')
+  await p.locator('#map-tab').click()
   await p.locator('#snow-route').click()
   assert.equal(await p.locator('#snow-route').getAttribute('aria-pressed'), 'true')
   await shot('snow-route')

@@ -3,7 +3,7 @@ import { signals } from './signals'
 import { forest } from './grove'
 import { harvest } from './harvest'
 import { workshop, type Add } from './planting'
-import type { Journey } from './journey'
+import type { SceneProgress } from './journey'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { lake } from './lake'
@@ -87,7 +87,7 @@ function reeds(add: Add, rand: () => number) {
   }
 }
 
-export function regionsScene(scene: T.Scene, buildings: Buildings, env: Atmos, journey: Journey) {
+export function regionsScene(scene: T.Scene, buildings: Buildings, env: Atmos, journey: SceneProgress) {
   const root = new T.Group(), rand = random(789)
   scene.add(root)
   const clock = { value: 0 }

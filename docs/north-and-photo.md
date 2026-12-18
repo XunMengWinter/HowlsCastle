@@ -2,6 +2,8 @@
 
 2026-12-17 · [操作指南](../README.md#旅途摄影与北境雪山) · [V2 需求](PRD-open-world-exploration-v2.md) · [山脊牧场](pasture.md)
 
+本文记录 V2.1 和 V2.2 的发布前检查。V2.4 沿用摄影和登山玩法，更新后的地图尺寸与存档迁移见[东部旅行指南](east-journey.md)。
+
 ![从风车村驶上风铃峰，黄昏对焦城堡后按下快门](../screenshots/v22/golden.jpg)
 
 ## V2.1 旅途摄影

@@ -1,10 +1,12 @@
 import { travel } from './travel'
 import { oldNorth, waterY } from './world'
+import { easternZone } from './east/trails'
 import type { Journey } from './journey'
 import { Director } from './camera'
 import { Atmos } from './sky'
 import { Soundscape } from './sound'
 const paths: Record<string, string> = {
+  cruise: '<path d="M6 6h10a5 5 0 1 1 0 10H8a3 3 0 1 0 0 6h1"/><circle cx="4.5" cy="6" r="2.5"/><path d="m13 2 4 4-4 4"/>',
   cycle: '<path d="M4 9a8.5 8.5 0 0 1 15-3l2 3m0-5v5h-5M20 15a8.5 8.5 0 0 1-15 3l-2-3m0 5v-5h5"/>',
   sun: '<circle cx="12" cy="12" r="4.6"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1m0-15.6-2.1 2.1M6.3 17.7l-2.1 2.1"/>',
   dawn: '<path d="M2 16h20M5 20h14M7 16a5 5 0 0 1 10 0M2 9l2 2m16 0 2-2M12 8V2l-3 3m3-3 3 3"/>',
@@ -35,9 +37,9 @@ const paths: Record<string, string> = {
   close: '<path d="m5 5 14 14M5 19 19 5"/>',
   eye: '<path d="M1.5 12Q12-4 22.5 12 12 28 1.5 12Z"/><circle cx="12" cy="12" r="3.2"/>',
 }
-const icon = (name: string) => '<svg aria-hidden="true" viewBox="0 0 24 24">' + paths[name] + '</svg>'
+export const icon = (name: string) => '<svg aria-hidden="true" viewBox="0 0 24 24">' + paths[name] + '</svg>'
 const $ = (id: string) => document.getElementById(id)!
-export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: Journey, pasture: () => void) {
+export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: Journey, pasture: () => void, cruise: () => void) {
   const w = d.walker,
     help = document.querySelector('dialog')!
   let timer = 0
@@ -78,6 +80,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
       ['harbour', '蓝顶码头'],
       ['cape', '白石岬'],
       ['film', '山脊牧场'],
+      ['cruise', '自动巡航'],
     ],
   ]
   let auto = false,
@@ -85,6 +88,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
   function view(i: number, hint = true) {
     close()
     if (i === 8) return pasture()
+    if (i === 9) return cruise()
     if (i >= 5) {
       if (!journey.active) return
       view(3, false)
@@ -292,6 +296,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     if (k === 'KeyC') view((d.mode + 1) % 5)
     if (k === 'KeyL' && journey.active) view(5 + (d.lakeView + 1) % 3)
     if (k === 'KeyG') pasture()
+    if (k === 'KeyT') cruise()
     if (k === 'KeyR') view(0)
     if (k === 'KeyV') $('audio').click()
     if (k === 'KeyF') $('full').click()
@@ -311,7 +316,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     if (journey.revisit.hour !== e.time) journey.setTime(e.time, w)
     trip.update(dt)
     refreshDriving()
-    const mountain = journey.active && w.position.z < oldNorth
+    const mountain = journey.active && w.position.z < oldNorth && !easternZone(w.position.x, w.position.z)
     $('altitude').hidden = d.mode === 3 || (!mountain && w.flight.stage === 'ground')
     if (!$('altitude').hidden) {
       const label = mountain && w.flight.stage === 'ground' ? '海拔 ' + Math.round(w.position.y-waterY) + ' m' :

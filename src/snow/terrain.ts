@@ -1,3 +1,4 @@
+import { gardenWeight, coastWeight } from '../east/terrain.ts'
 import type { Point } from '../world.ts'
 import { brookTrail, crest } from '../pasture/range.ts'
 
@@ -107,7 +108,7 @@ export function snowLine(x: number, z: number) {
     smooth(136, 215, -z + 7 * Math.cos(x * 0.119) + 4 * Math.sin(0.19 * z + 0.11 * x)) *
     smooth(-715, -525, z) *
     smooth(-285, -140, x) *
-    (1 - smooth(314, 485, x))
+    (1 - smooth(314, 485, x)) * (1 - gardenWeight(x, z)) * (1 - coastWeight(x))
   )
 }
 export function alpineHeight(x: number, z: number, base: number) {

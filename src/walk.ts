@@ -1,3 +1,4 @@
+import { easternZone } from './east/trails.ts'
 import { overFlock } from './pasture/range.ts'
 import { shore, clearance, oldNorth } from './world.ts'
 import { v, ground, damp, sin, cos, PI, tau } from './math.ts'
@@ -26,7 +27,9 @@ export class Walker {
       this.moving = false
       if (!this.contact) {
         const { x, z } = this.position
-        this.warning = z < oldNorth ? '雪山前方受阻，请沿雪标绕行' :
+        const zone = easternZone(x, z)
+        this.warning = zone === 'blossom' ? '请沿花径行走，从木桥中线过溪' :
+          zone === 'coast' ? '街巷较窄，请沿石板路绕行' : z < oldNorth ? '雪山前方受阻，请沿雪标绕行' :
           z < -30 && x < 0 ? '请绕开牧场的石墙和人群' : '前方有建筑，转向后可继续'
       }
       this.contact = true
@@ -46,7 +49,7 @@ export class Walker {
         this.warning = '羊群在脚下，请移到草坡空地'
         return false
       }
-      if (!launch && this.position.z < oldNorth) {
+      if (!launch && this.position.z < oldNorth && !easternZone(this.position.x, this.position.z)) {
         // Sample all possible foot directions, including the braking margin.
         const { x, z } = this.position, radius = 10.5 + travel
         const floor = this.terrain(x, z)

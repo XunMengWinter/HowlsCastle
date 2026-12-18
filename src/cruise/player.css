@@ -1,0 +1,179 @@
+#entry-actions { position: absolute; left: 0; top: 100%; width: max-content; display: flex; align-items: center; gap: 5px; }
+#cruise-start {
+  margin: 18px 0 0 6px;
+  padding: 10px 16px;
+  gap: 8px;
+  background: #fff0c9ed;
+  color: #343425;
+  border: 1px solid #ffeabd;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  border-radius: 25px;
+  box-shadow: 0 4px 18px #10252930;
+  text-shadow: none;
+}
+#cruise-start svg { width: 19px; height: 19px; }
+#cruise-start:hover { background: #fff7e3; }
+.exploring #cruise-start, .in-cruise :is(#hud, #hide, #toast), .taking-photo #cruise { display: none; }
+.select:last-child .options { max-height: calc(100dvh - 126px); overflow-y: auto; overscroll-behavior: contain; }
+#cruise {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  outline: none;
+}
+#cruise::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 480px 270px at left top, #0e313c8f, transparent);
+}
+#cruise-placeplate, #cruise-bar, #cruise-track, #cruise::before { transition: opacity .6s ease; }
+#cruise.quiet::before { opacity: 0; }
+#cruise.quiet { cursor: none; }
+#cruise.quiet :is(#cruise-placeplate, #cruise-bar, #cruise-track, button) { opacity: 0; pointer-events: none; }
+#cruise-placeplate {
+  position: absolute;
+  left: var(--edge);
+  top: max(5.5vh, env(safe-area-inset-top), 20px);
+  color: #fff9e7;
+  font-size: 13px;
+  text-shadow: 0 1px 4px #152a31, 0 1px 18px #122d3dbe;
+  letter-spacing: .15em;
+  pointer-events: none;
+}
+#cruise-placeplate div { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
+#cruise-number { font: italic 26px Georgia, serif; color: #ffe5a9; }
+#cruise-place { font: bold clamp(23px, 3.4vw, 46px) var(--font); letter-spacing: .12em; }
+#cruise-bar {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: max(4.8vh, calc(env(safe-area-inset-bottom) + 12px));
+  background: #102d31de;
+  border: 1px solid #fff1ce76;
+  border-radius: 36px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 11px 6px 6px;
+  backdrop-filter: blur(15px);
+  box-shadow: 0 6px 26px #071c2826;
+}
+#cruise-bar button {
+  height: 43px;
+  min-width: 43px;
+  border-radius: 24px;
+  font-size: 14px;
+  line-height: 1;
+  gap: 6px;
+  white-space: nowrap;
+}
+#cruise-bar svg { width: 20px; height: 20px; }
+#cruise-bar button:is(:hover, [aria-pressed=true]) { background: #ffffff20; }
+#cruise-bar #cruise-play, #cruise-resume {
+  color: #21423f;
+  font-weight: 600;
+  background: linear-gradient(140deg,#fff3c9,#ffc979);
+}
+#cruise-bar #cruise-route { padding: 0 10px; }
+#cruise-bar #cruise-close { color: var(--gold); padding: 0 8px; }
+#cruise-track { position: absolute; bottom: 0; width: 100%; background: #1a2f376b; }
+#cruise-progress { display: block; width: 100%; height: 3px; background: #ffdfa1; transform-origin: 0 50%; }
+#cruise-map {
+  width: min(1040px,calc(100vw - 26px),154dvh);
+  max-height: calc(100dvh - 24px);
+  padding: clamp(13px, 2.2vw, 23px);
+  background: #113235fa;
+  border: 1px solid #ffe6ac8c;
+}
+#cruise-map::backdrop { background: #07272b77; backdrop-filter: blur(5px); }
+#cruise-atlas { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(330px,1fr); align-items: center; gap: 23px; }
+#cruise-card svg { display: block; width: 100%; height: auto; border-radius: 13px; }
+#cruise-card g[data-jump] { cursor: pointer; outline: none; }
+#cruise-card g:is(:focus-visible,:hover) .pin { fill: #c4492e; stroke: #fff; stroke-width: 4; }
+#cruise-plan { min-width: 0; }
+#cruise-plan h2 { font-size: 25px; color: var(--gold); }
+#cruise-plan p { font-size: 13px; color: #d4e4da; margin: 6px 0 12px; }
+#cruise-index {
+  position: relative; padding: 0 3px 0 0; margin: 0; list-style: none;
+  max-height: min(460px,calc(100dvh - 212px)); overflow-y: auto;
+  scrollbar-color: #ffe2a45c transparent; scrollbar-width: thin;
+}
+#cruise-index li {
+  display: flex; align-items: center; gap: 7px;
+  border-top: 1px solid #e7f2dc29;
+  padding: 3px 0;
+}
+#cruise-index .district { flex: 0 0 108px; font-weight: 600; font-size: 15px; justify-content: start; gap: 7px; }
+#cruise-index span { display: flex; flex-wrap: wrap; gap: 2px; }
+#cruise-index b { font: 14px Georgia, serif; color: #bfd2c5; padding: 4px; border-radius: 50%; }
+#cruise-index button { min-height: 36px; border-radius: 9px; font-size: 13px; }
+#cruise-index span button { padding: 0 6px; color: #d2e1db; }
+#cruise-index button:focus-visible { outline-offset: -2px; }
+#cruise-index button:is(:hover,:focus-visible) { background: #ffffff18; color: var(--gold); }
+#cruise-index li[aria-current] .district { color: var(--gold); }
+#cruise-index li[aria-current] b { background: var(--gold); color: #193738; }
+#cruise-actions {
+  display: flex; align-items: center; justify-content: flex-end; gap: 14px;
+  margin-top: 16px; font-size: 14px;
+}
+#cruise-memory { color: #d4e4da; margin-right: auto; font-size: 12px; }
+#cruise-begin { padding: 10px 12px; color: var(--gold); }
+#cruise-resume { font-size: 14px; border-radius: 22px; padding: 12px 23px; }
+@media (max-width: 900px), (max-height: 625px) {
+  #cruise-map { width: min(calc(100vw - 22px),880px); padding: 14px; }
+  #cruise-atlas { grid-template-columns: minmax(0,1.12fr) minmax(280px,1fr); gap: 14px; }
+  #cruise-plan h2 { font-size: 20px; }
+  #cruise-plan p { margin: 4px 0 9px; font-size: 12px; }
+  #cruise-index .district { font-size: 13px; flex-basis: 86px; gap: 4px; }
+  #cruise-index li { gap: 3px; padding: 1px 0; }
+  #cruise-index b { font-size: 12px; }
+  #cruise-index span button { font-size: 12px; padding: 0 4px; min-height: 34px; }
+  #cruise-actions { margin-top: 9px; }
+}
+@media (max-width: 660px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
+  #cruise-map { width: min(484px, calc(100vw - 20px)); padding: 12px; }
+  #cruise-atlas { display: block; }
+  #cruise-card svg { margin: auto; max-width: 43dvh; }
+  #cruise-plan h2 { display: none; }
+  #cruise-plan p { margin: 10px 0 6px; text-align: center; }
+  #cruise-index { max-height: calc(100dvh - min(42dvh, 92vw, 442px) - 168px); }
+  #cruise-actions { flex-wrap: wrap; justify-content: space-between; gap: 5px; }
+  #cruise-memory { order: 3; width: 100%; text-align: center; font-size: 11px; }
+  #cruise-resume { padding: 10px 18px; }
+}
+@media (max-height: 590px) and (orientation: landscape) {
+  #cruise-map { padding: 10px 14px; }
+  #cruise-card svg { max-height: calc(100dvh - 106px); }
+  #cruise-plan h2 { display: none; }
+  #cruise-index { max-height: calc(100dvh - 132px); }
+  #cruise-plan p { margin-top: 0; }
+  #cruise-actions { margin-top: 8px; }
+  #cruise-resume { padding: 9px 16px; }
+}
+@media (max-width: 550px) and (orientation: landscape) {
+  #cruise-atlas { grid-template-columns: 1fr 1fr; }
+  #cruise-memory { display: none; }
+}
+@media (max-width: 770px) {
+  #cruise-start { margin-top: 12px; padding: 8px 12px; font-size: 13px; }
+}
+@media (max-width: 740px), (max-height: 540px) {
+  #cruise-placeplate { font-size: 11px; }
+  #cruise-number { font-size: 20px; }
+  #cruise-bar { padding: 5px; gap: 0; }
+  #cruise-bar button { min-width: clamp(36px,10vw,43px); height: 39px; font-size: 13px; }
+  #cruise-bar #cruise-play { min-width: 39px; }
+  #cruise-bar #cruise-route { padding: 0 8px; gap: 4px; }
+  #cruise-bar svg { width: 18px; height: 18px; }
+}
+@media (max-width: 400px) {
+  #cruise-bar #cruise-route svg { display: none; }
+}
+@media (max-height: 540px) {
+  .select:last-child .options { display: grid; grid-template-columns: 1fr 1fr; width: min(322px, 94vw); }
+
+}

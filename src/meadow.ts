@@ -1,5 +1,7 @@
 import type { RangeArt } from './pasture/explore'
 import { pastureWeight } from './pasture/range'
+import { gardenWeight, tide } from './east/terrain'
+import { red, bridgeZ, halfSpan, houses, oldCherry, teaHouse } from './east/trails'
 import { snowLine } from './snow/terrain'
 import { sightline } from './planting'
 import { pier } from './landmarks'
@@ -129,6 +131,8 @@ function patch(ix: number, iz: number, mat: T.Material, active: boolean) {
       z = (iz + rand()) * 16
     if (z < -125 && snowLine(x,z) > rand() * .72) continue
     const y = (active ? villageFloor(x, z, ground(x, z), true) : ground(x, z)) - 0.046
+    if (active && ((x > 353 && x < 479 && z > -99 && z < 108) || (x > 420 && tide(x, z) < 7) ||
+      (Math.abs(x - red.x) < halfSpan + .65 && Math.abs(z - red.z) < bridgeZ + .7))) continue
     const pasture = active ? pastureWeight(x, z) : 0
     const verge = active ? roadDistance(x, z) : 30
     const lakeside = active && x > 134 && x < 242 && z > 15 && z < 114 && shore(x,z) < 9
@@ -312,7 +316,9 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
     col = new T.Color(),
     colors = []
   const alpine = new Float32Array(p.count * 2)
+  const facades = houses.filter(h => Math.abs(h.x - ix * size) < 60 && Math.abs(h.z - iz * size) < 60)
   const grassland = new T.Color(0xaec94d)
+  const paving = new T.Color(0xd4c5a9), petals = new T.Color(0xfcd0cb), golden = new T.Color(0xfcd795)
   const sand = new T.Color(0xd8b67b), gold = new T.Color(0xe2a437), shade = new T.Color(0x215745)
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + ix * size,
@@ -343,7 +349,26 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
       } else col.lerp(sand, 1 - T.MathUtils.smoothstep(bank, 0, 6))
       const verge = roadDistance(x,z)
       alpine[2*i+1] = verge
+      if (x > 160) {
+        const flowers = gardenWeight(x, z)
+        const street = T.MathUtils.smoothstep(x, 342, 364) * (1 - T.MathUtils.smoothstep(x, 466, 500)) *
+          (1 - T.MathUtils.smoothstep(Math.abs(z), 87, 115))
+        if (street) col.lerp(paving, street)
+        if (x > 420) col.lerp(golden, 1 - T.MathUtils.smoothstep(bank, 5, 13))
+        if (flowers > 0) col.lerp(petals, flowers * (.12 + .55 * noise(x * .14, z * .15)) * (1 - T.MathUtils.smoothstep(verge, 4, 25)))
+      }
       col.lerp(sand, 1 - T.MathUtils.smoothstep(verge + hash(x, z) * 0.55, 1.9, 3.3))
+    }
+    if (active && x > 292) {
+      for (const f of facades) {
+        const dx = x - f.x, dz = z - f.z
+        if (Math.abs(dx) > 15 || Math.abs(dz) > 15) continue
+        const u = Math.max(0, Math.abs(dx * cos(f.yaw) - dz * sin(f.yaw)) - f.width * .39)
+        const w = Math.max(0, Math.abs(dx * sin(f.yaw) + dz * cos(f.yaw)) - f.depth * .4)
+        col.multiplyScalar(.4 + .6 * T.MathUtils.smoothstep(u * u + w * w, 0, 16))
+      }
+      col.multiplyScalar(.45 + .55 * T.MathUtils.smoothstep(Math.hypot(x - teaHouse.x, z - teaHouse.z), 4, 11))
+      col.multiplyScalar(.54 + .46 * T.MathUtils.smoothstep(Math.hypot(x - oldCherry.x, z - oldCherry.z), 2, 15))
     }
     col.multiplyScalar(0.9 + 0.2 * hash(i, 100))
     colors.push(col.r, col.g, col.b)
@@ -352,6 +377,7 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
   geo.computeVertexNormals()
   terrainIndex(geo)
   const land = new T.Mesh(geo, mat)
+  if (ix >= 2 && ix <= 7 && iz >= -3 && iz <= 3) land.layers.enable(2)
   land.receiveShadow = true
   group.add(land)
   const rand = random(100 + hash(ix, iz) * 4294967296),
@@ -370,7 +396,9 @@ function landscape(ix: number, iz: number, mat: T.Material, forest: T.Material, 
       {
         const w = h * (0.55 + rand() * 0.46)
         const color = rand()
-        if (snowLine(a,b) > .05 || active && (pastureWeight(a,b) > .07 || (a > -84 && a < 25 && b > -160 && b < 11) || (a > 37 && a < 105 && b > -50 && b < -14) || shore(a, b) < 8 || field(a, b) || roadDistance(a, b) < 13 || woodland(a, b) < 1)) continue
+        if (snowLine(a, b) > .05 || active && (gardenWeight(a, b) > .07 || a > 342 || pastureWeight(a, b) > .07 ||
+          (a > -84 && a < 25 && b > -160 && b < 11) || (a > 37 && a < 105 && b > -50 && b < -14) ||
+          shore(a, b) < 8 || field(a, b) || roadDistance(a, b) < 13 || woodland(a, b) < 1)) continue
         dummy.position.set(a, y - 0.64, b)
         dummy.scale.set(w, h, w)
         dummy.updateMatrix()
@@ -447,6 +475,20 @@ export function meadow(scene: T.Scene, env: Atmos, art: RangeArt) {
       if(snow>.005){`)
     s.fragmentShader = 'uniform sampler2D brush; uniform float paintMix,wet;\n' + s.fragmentShader
     s.fragmentShader = s.fragmentShader.replace('float flecks=', `
+      if(exploring>.5 && p.x>350. && p.x<482. && abs(p.y)<108.) {
+        float street=smoothstep(351.,371.,p.x)*(1.-smoothstep(457.,482.,p.x))*(1.-smoothstep(86.,108.,abs(p.y)));
+        vec2 q=p*vec2(.83,1.46); q.x+=.5*mod(floor(q.y),2.);
+        vec2 line=abs(fract(q)-.5);
+        float joint=smoothstep(.416,.5,max(line.x,line.y));
+        diffuseColor.rgb*=1.-street*(.16*joint+.16*hash21(floor(q))+.17*wet);
+        shade*=.48+.52*smoothstep(5.3,10.,length(p-vec2(390.,-18.)));
+      }
+      if(exploring>.5 && p.x>494.)shade*=.48+.52*smoothstep(6.,13.,length(p-vec2(534.,112.)));
+      if(exploring>.5 && p.x>175. && p.x<372. && p.y< -65. && p.y> -153.) {
+        float petal=smoothstep(.86,.96,grain(p*vec2(5.4,8.2)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.48,.58),petal*.57);
+        shade*=.5+.5*smoothstep(3.,13.,length(p-vec2(337.,-146.)));
+      }
       if(exploring>.5 && paintMix>.001 && p.x<34. && p.x>-105. && p.y< -8. && p.y> -166.) {
         float weight=smoothstep(-105.,-66.,p.x)*(1.-smoothstep(3.,34.,p.x))*smoothstep(-166.,-123.,p.y)*(1.-smoothstep(-33.,-8.,p.y));
         vec2 uv=p*vec2(.043,.052)+.026*grain(p*.16);
@@ -520,6 +562,7 @@ export function meadow(scene: T.Scene, env: Atmos, art: RangeArt) {
         for (let j = b - 3; j <= b + 3; j++) {
           if ((i - a) ** 2 + (j - b) ** 2 > 13) continue
           if (j <= -14 && j >= -32 && i >= -8 && i <= 18) continue
+          if (active && (i > 35 || (i >= 23 && i <= 28 && j >= -5 && j <= 5))) continue
           const key = i + ',' + j + ':' + active
           keep.add(key)
           if (!grass.has(key)) {

@@ -1,4 +1,4 @@
-import { regionSolids, type Solid } from './landmarks.ts'
+import { eastSolids, regionSolids, type Solid } from './landmarks.ts'
 import { cos, ground, hash, sin } from './math.ts'
 import { inside, sites, railZ, type Point } from './world.ts'
 
@@ -92,13 +92,28 @@ for (const sign of [-1, 1]) {
   }
 }
 
-const staticSolids = [...villageSolids, ...regionSolids]
+// Bucket with a full wingspan and braking margin. Routing and camera LOD
+// never change this index, including while the far shore is unloaded.
+const cells = new Map<number, Solid[]>()
+const key = (x: number, z: number) => Math.floor(x / 64) * 4096 + Math.floor(z / 64)
+for (const part of [...villageSolids, ...regionSolids, ...eastSolids]) {
+  const margin = Math.hypot(part.halfX, part.halfZ) + part.radius + 38
+  for (let i = Math.floor((part.x - margin) / 64); i <= Math.floor((part.x + margin) / 64); i++) {
+    for (let j = Math.floor((part.z - margin) / 64); j <= Math.floor((part.z + margin) / 64); j++) {
+      const id = key(i * 64, j * 64)
+      if (!cells.has(id)) cells.set(id, [])
+      cells.get(id)!.push(part)
+    }
+  }
+}
+const empty: Solid[] = []
 
 // Match the renderer's deterministic grid outside the chart, even with the camera miles away.
 export function solidsAt(p: Point) {
+  const staticSolids = cells.get(key(p.x, p.z)) ?? empty
   const i = Math.round((p.x + 31) / 225),
     j = Math.round((p.z + 41) / 225)
   if (Math.abs(p.x + 31 - i * 225) > 88 || Math.abs(p.z + 41 - j * 225) > 88) return staticSolids
   const farm = farmAt(i, j)
-  return inside(farm.tower) ? staticSolids : staticSolids.concat(structures(farm))
+  return inside(farm.tower) || farm.tower.x > 420 ? staticSolids : staticSolids.concat(structures(farm))
 }

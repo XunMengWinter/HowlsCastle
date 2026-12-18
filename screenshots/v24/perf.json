@@ -1,0 +1,408 @@
+{
+  "baseline": "b266ba8",
+  "runs": {
+    "base": [
+      [
+        {
+          "name": "village",
+          "fps": 58.72,
+          "p95": 21,
+          "triangles": 876794,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 60.02,
+          "p95": 18.9,
+          "triangles": 755601,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 59.5,
+          "p95": 19.9,
+          "triangles": 983866,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 46.95,
+          "p95": 30.4,
+          "triangles": 1054138,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "village",
+          "fps": 60.02,
+          "p95": 18.1,
+          "triangles": 876695,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 59.97,
+          "p95": 18.9,
+          "triangles": 755673,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 60.01,
+          "p95": 19,
+          "triangles": 983866,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 48.38,
+          "p95": 29,
+          "triangles": 1054155,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "village",
+          "fps": 58.63,
+          "p95": 21.8,
+          "triangles": 876785,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 59.88,
+          "p95": 19.6,
+          "triangles": 755746,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 59.13,
+          "p95": 20,
+          "triangles": 983866,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 53.52,
+          "p95": 26.9,
+          "triangles": 1054198,
+          "width": 960
+        }
+      ]
+    ],
+    "world": [
+      [
+        {
+          "name": "village",
+          "fps": 59.38,
+          "p95": 20.7,
+          "triangles": 854866,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 58.39,
+          "p95": 19.9,
+          "triangles": 878342,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 60.06,
+          "p95": 19,
+          "triangles": 1102046,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 59.47,
+          "p95": 19,
+          "triangles": 1143128,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "village",
+          "fps": 60,
+          "p95": 18,
+          "triangles": 854827,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 59.49,
+          "p95": 18.4,
+          "triangles": 879806,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 59.98,
+          "p95": 18.5,
+          "triangles": 1102045,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 59.75,
+          "p95": 18.2,
+          "triangles": 1143127,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "village",
+          "fps": 59.75,
+          "p95": 19,
+          "triangles": 854846,
+          "width": 960
+        },
+        {
+          "name": "high",
+          "fps": 56.3,
+          "p95": 24.6,
+          "triangles": 875994,
+          "width": 960
+        },
+        {
+          "name": "forest",
+          "fps": 44.54,
+          "p95": 35.2,
+          "triangles": 1102045,
+          "width": 960
+        },
+        {
+          "name": "shore",
+          "fps": 51.65,
+          "p95": 32.3,
+          "triangles": 1143137,
+          "width": 960
+        }
+      ]
+    ],
+    "east": [
+      [
+        {
+          "name": "tunnel",
+          "fps": 60.02,
+          "p95": 18.8,
+          "triangles": 878167,
+          "width": 960
+        },
+        {
+          "name": "bridge",
+          "fps": 57.91,
+          "p95": 23.3,
+          "triangles": 1190621,
+          "width": 960
+        },
+        {
+          "name": "ancient",
+          "fps": 59.76,
+          "p95": 18.8,
+          "triangles": 728033,
+          "width": 960
+        },
+        {
+          "name": "piazza",
+          "fps": 60.01,
+          "p95": 18.8,
+          "triangles": 608896,
+          "width": 960
+        },
+        {
+          "name": "port",
+          "fps": 60,
+          "p95": 18.2,
+          "triangles": 613680,
+          "width": 960
+        },
+        {
+          "name": "beacon",
+          "fps": 60.01,
+          "p95": 18.5,
+          "triangles": 515984,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "tunnel",
+          "fps": 60,
+          "p95": 19,
+          "triangles": 878155,
+          "width": 960
+        },
+        {
+          "name": "bridge",
+          "fps": 60,
+          "p95": 18,
+          "triangles": 1187385,
+          "width": 960
+        },
+        {
+          "name": "ancient",
+          "fps": 59.76,
+          "p95": 19,
+          "triangles": 728028,
+          "width": 960
+        },
+        {
+          "name": "piazza",
+          "fps": 59.98,
+          "p95": 19.3,
+          "triangles": 608899,
+          "width": 960
+        },
+        {
+          "name": "port",
+          "fps": 60,
+          "p95": 18.4,
+          "triangles": 613279,
+          "width": 960
+        },
+        {
+          "name": "beacon",
+          "fps": 59.99,
+          "p95": 19.6,
+          "triangles": 515852,
+          "width": 960
+        }
+      ],
+      [
+        {
+          "name": "tunnel",
+          "fps": 53.16,
+          "p95": 27.7,
+          "triangles": 878152,
+          "width": 960
+        },
+        {
+          "name": "bridge",
+          "fps": 50.24,
+          "p95": 28.5,
+          "triangles": 1187074,
+          "width": 960
+        },
+        {
+          "name": "ancient",
+          "fps": 59.38,
+          "p95": 19.6,
+          "triangles": 728033,
+          "width": 960
+        },
+        {
+          "name": "piazza",
+          "fps": 59.99,
+          "p95": 18.8,
+          "triangles": 608898,
+          "width": 960
+        },
+        {
+          "name": "port",
+          "fps": 57.5,
+          "p95": 23.3,
+          "triangles": 613165,
+          "width": 960
+        },
+        {
+          "name": "beacon",
+          "fps": 59.5,
+          "p95": 19.4,
+          "triangles": 516041,
+          "width": 960
+        }
+      ]
+    ]
+  },
+  "environment": {
+    "gpu": "Apple M3",
+    "browser": "Chrome 159.0.8154.108",
+    "width": 960,
+    "height": 600,
+    "dpr": 1,
+    "preheatSec": 2,
+    "sampleSec": 8
+  },
+  "afterWeatherAdjustment": {
+    "world": [
+      {
+        "name": "village",
+        "fps": 60.01,
+        "p95": 18.9,
+        "triangles": 854877,
+        "width": 960
+      },
+      {
+        "name": "high",
+        "fps": 59.38,
+        "p95": 18.7,
+        "triangles": 879692,
+        "width": 960
+      },
+      {
+        "name": "forest",
+        "fps": 60.01,
+        "p95": 18.2,
+        "triangles": 1102046,
+        "width": 960
+      },
+      {
+        "name": "shore",
+        "fps": 59.11,
+        "p95": 21.2,
+        "triangles": 1143112,
+        "width": 960
+      }
+    ],
+    "east": [
+      {
+        "name": "tunnel",
+        "fps": 60.02,
+        "p95": 18.7,
+        "triangles": 878161,
+        "width": 960
+      },
+      {
+        "name": "bridge",
+        "fps": 60,
+        "p95": 18.8,
+        "triangles": 1187844,
+        "width": 960
+      },
+      {
+        "name": "ancient",
+        "fps": 59.75,
+        "p95": 18.5,
+        "triangles": 728048,
+        "width": 960
+      },
+      {
+        "name": "piazza",
+        "fps": 60.01,
+        "p95": 18.4,
+        "triangles": 608897,
+        "width": 960
+      },
+      {
+        "name": "port",
+        "fps": 59.99,
+        "p95": 18.7,
+        "triangles": 613279,
+        "width": 960
+      },
+      {
+        "name": "beacon",
+        "fps": 60,
+        "p95": 19.3,
+        "triangles": 515851,
+        "width": 960
+      }
+    ]
+  }
+}

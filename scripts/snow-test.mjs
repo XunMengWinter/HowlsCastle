@@ -6,6 +6,7 @@ import { ground } from '../src/math.ts'
 import {
   cell,
   grid,
+  oldGrid,
   rows,
   inside,
   north,
@@ -40,7 +41,7 @@ const store = () => ({
 const sample = new Journey(store)
 assert.equal(north, -472)
 assert.equal(sample.data.fog.length, grid * rows)
-const oldFog = Array.from({ length: grid * grid }, (_, i) => +(i % 21 === 0 || i === grid * grid - 1))
+const oldFog = Array.from({ length: oldGrid * oldGrid }, (_, i) => +(i % 21 === 0 || i === oldGrid * oldGrid - 1))
 for (const version of [2, 3]) {
   const data = {
     world: 'four-regions-1',
@@ -66,13 +67,13 @@ for (const version of [2, 3]) {
   assert.deepEqual(j.data.cards, data.cards ?? [])
   assert(!j.data.north && !j.data.snow.length)
   assert.equal(
-    j.data.fog.slice(0, (rows - grid) * grid).reduce((sum, x) => sum + x),
+    j.data.fog.slice(0, (rows - oldGrid) * grid).reduce((sum, x) => sum + x),
     0,
   )
-  for (let z = 0; z < grid; z++)
-    for (let x = 0; x < grid; x++) {
+  for (let z = 0; z < oldGrid; z++)
+    for (let x = 0; x < oldGrid; x++) {
       const p = tile({ x: -92 + (x + 0.5) * cell, z: -120 + (z + 0.5) * cell })
-      assert.equal(j.data.fog[p.z * grid + p.x], oldFog[z * grid + x])
+      assert.equal(j.data.fog[p.z * grid + p.x], oldFog[z * oldGrid + x])
     }
   const again = new Journey(store)
   assert(again.start())
@@ -83,7 +84,7 @@ for (const broken of [
   { snow: ['bogus'] },
   { north: 7 },
   { snow: ['tarn', 'tarn'] },
-  { world: 'four-regions-3' },
+  { world: 'unknown-future-map' },
 ]) {
   const prior = (raw = JSON.stringify({ ...sample.data, ...broken }))
   const j = new Journey(store)
@@ -106,7 +107,7 @@ for (const [x, z, r, h] of crags) {
   }
 }
 assert(inside({ x: -92, z: north }) && inside({ x: 292, z: 264 }) && !inside({ x: 0, z: north - 1 }))
-assert.deepEqual(tile({ x: 292, z: 264 }), { x: grid - 1, z: rows - 1 })
+assert.deepEqual(tile({ x: 644, z: 264 }), { x: grid - 1, z: rows - 1 })
 console.log('Relocation clear of chalet, bell tower and all rock faces. 64 m high passes clear the perimeter')
 for (const fps of [15, 30, 60, 120]) {
   const w = new Walker(),

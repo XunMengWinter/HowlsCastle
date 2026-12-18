@@ -1,14 +1,19 @@
 import { brookTrail, crestTrail, westTrail } from './pasture/range.ts'
 import { ascent, descent, northRows, stationIds, stations } from './snow/terrain.ts'
+import { eastColumns, eastRoads, easternZone, placeIds, places, type District } from './east/trails.ts'
+import { bridgeBed, eastShore } from './east/terrain.ts'
 export type Point = { x: number, z: number }
 export const area = { x: 100, z: 72, radius: 192 }
 export const cell = 4
-export const grid = 2 * area.radius / cell
-export const rows = grid + northRows
+export const oldGrid = 2 * area.radius / cell
+export const grid = oldGrid + eastColumns
+export const rows = oldGrid + northRows
+export const west = area.x - area.radius
+export const east = west + grid * cell
 export const oldNorth = area.z - area.radius
 export const north = oldNorth - northRows * cell
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
-export const inside = (p: Point) => Math.abs(p.x - area.x) <= area.radius &&
+export const inside = (p: Point) => p.x >= west && p.x <= east &&
   p.z >= north && p.z <= area.z + area.radius
 const index = (x: number, n: number) => x === n ? n - 1 : Math.floor(x)
 export const tile = (p: Point) => ({
@@ -42,9 +47,11 @@ export const boxes = {
   forest: { x: 196, z: 170 },
   wheat: { x: 18, z: 168 },
 }
-export type Zone = Region | 'snow'
+export type Zone = Region | 'snow' | District
 export function regionAt(p: Point): Zone | null {
   if (!inside(p)) return null
+  const extra = easternZone(p.x, p.z)
+  if (extra) return extra
   if (p.z < oldNorth) return 'snow'
   if (p.z >= 120 && p.x >= 108) return 'forest'
   if (p.x >= 146) return 'lake'
@@ -54,6 +61,7 @@ export function nearestSite(p: Point) {
   return siteIds.reduce((a, b) => distance(p, sites[a]) < distance(p, sites[b]) ? a : b)
 }
 export function wayHome(p: Point) {
+  if (p.x > 292) return places[placeIds.reduce((a, b) => distance(p, places[a]) < distance(p, places[b]) ? a : b)]
   if (p.z >= oldNorth) return sites[nearestSite(p)]
   const id = stationIds.reduce((a, b) => distance(p,stations[a]) < distance(p,stations[b]) ? a : b)
   return stations[id]
@@ -65,7 +73,7 @@ export const deckY = -1.45
 export const railZ = 12.75
 // Extend the stream under the raised deck for rendering only.
 export function streamBed(x: number, z: number) {
-  return Math.max(Math.abs(x - sites.bridge.x) - 6.2, Math.abs(z) - 16)
+  return Math.min(Math.max(Math.abs(x - sites.bridge.x) - 6.2, Math.abs(z) - 16), bridgeBed(x, z))
 }
 // Low meadow islands and sandy spits are dry, but too small to land the castle.
 // Local axes run along the inlet and across it. The grid keeps the same outline
@@ -107,15 +115,17 @@ function meadowBank(x: number, z: number) {
   return ((1-f)*islets[k]+f*islets[k+1])*(1-g) + ((1-f)*islets[k+121]+f*islets[k+122])*g
 }
 export function shore(x: number, z: number) {
+  const d = lakeShore(x, z)
+  return x < 210 ? d : Math.min(d, eastShore(x, z))
+}
+export function lakeShore(x: number, z: number) {
   if (x < 80 || x > 280 || z < -92 || z > 145) return 36
   let lake = Math.hypot((x - 184) * 0.9, z - 63) - 43
   if (lake < 7) lake = Math.max(lake, meadowBank(x, z))
-  const channel = Math.min(z, 56)
+  const channel = Math.max(-46.5, Math.min(z, 56))
   const bend = 128 + 28 * Math.max(0, (channel - 16) / 44) + 3 * Math.sin(channel * 0.09)
   // Bound the horizontal distance by the steepest section of the meander.
-  const brook = z > 56
-    ? (Math.hypot(x - bend, z - channel) - 5.5) * .74
-    : Math.max((Math.abs(x - bend) - 5.5) * .74, -52 - z)
+  const brook = (Math.hypot(x - bend, z - channel) - 5.5) * .74
   return Math.min(lake, Math.max(brook, 14 - Math.abs(z)))
 }
 // The farthest claw, including toe, stride and a margin for turning.
@@ -130,7 +140,7 @@ export const loop = [
   sites.gate, { x: 90, z: 202 }, { x: 50, z: 197 }, { x: 16, z: 183 },
   { x: -15, z: 148 }, { x: -31, z: 110 }, { x: -25, z: 65 }, { x: -12, z: 37 }, { x: 0, z: 0 },
 ]
-export const paths = [loop, crestTrail, westTrail, brookTrail, ascent, descent]
+export const paths = [loop, crestTrail, westTrail, brookTrail, ascent, descent, ...eastRoads]
 // Pre-index the segments that can affect each 16 m terrain patch. The path
 // masks use at most 13 m, and roadDistance is capped at 30 m.
 const roads = new Map<number, { x: number, z: number, u: number, v: number, lengthSq: number }[]>()
@@ -148,7 +158,7 @@ for (const path of paths) for (let i = 1; i < path.length; i++) {
   }
 }
 export function roadDistance(x: number, z: number) {
-  if (x < -102 || x > 285 || z < -432 || z > 235) return 30
+  if (x < -102 || x > 536 || z < -432 || z > 235) return 30
   const nearby = roads.get(bucket(x, z))
   if (!nearby) return 30
   let best = 30 * 30

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { gladePath } from './grove'
-import type { Journey } from './journey'
+import type { SceneProgress } from './journey'
 import { cos, ground, random, sin, tau, v } from './math'
 import { cards } from './revisit'
 import { gate } from './landmarks'
@@ -64,7 +64,7 @@ function milestone(root: T.Group) {
 
 // A stationary population at the entrance, plus wandering blue lights that
 // trace the path and converge in a second arch over the night chest.
-export function signals(root: T.Group, journey: Journey) {
+export function signals(root: T.Group, journey: SceneProgress) {
   const dawn = milestone(root), rand = random(919), night = cards.forest
   const y = ground(night.x, night.z)
   const entrance = Array.from({ length: 155 }, () =>
