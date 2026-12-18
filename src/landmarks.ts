@@ -3,6 +3,7 @@ import { yard, keeper, wall, wallSpans, hay } from './pasture/range.ts'
 import { bellTower, chalet, crags } from './snow/terrain.ts'
 import { ground } from './math.ts'
 import { sites, waterY, type Point } from './world.ts'
+import { bankSections } from './lake-path.ts'
 
 // Model-space origins after export. The sailing boats pivot on the waterline,
 // the pier pivots on the platform. The walkway is offset by 0.02 of its length.
@@ -33,7 +34,7 @@ export const gatePosts = [-1, 1].map((sign) => ({ x: gate.x, z: gate.z + sign * 
 // it but blocks the vertical column needed for takeoff and landing.
 export type Solid = Point & {
   kind: 'tower' | 'sails' | 'wall' | 'eaves' | 'rail' | 'lantern' |
-    'farmhouse' | 'hay' | 'fence' | 'shepherd' | 'boathouse' | 'rock' | 'oak' | 'gate' | 'lintel' | 'barn' | 'silo' |
+    'farmhouse' | 'hay' | 'fence' | 'shepherd' | 'visitors' | 'boathouse' | 'rock' | 'oak' | 'gate' | 'lintel' | 'barn' | 'silo' |
     'chalet' | 'belfry' | 'crag' | 'cherry' | 'teaHouse' | 'quay' | 'clock' | 'lighthouse' | 'town'
   yaw: number
   halfX: number
@@ -70,6 +71,9 @@ export const regionSolids: Solid[] = [
     x: wall.x + (left + right) * .5 * yard.scale, z: wall.z,
   }, (right - left) * .5 * yard.scale + .16, .36, ground(wall.x, wall.z) + 7.4 * yard.scale)),
   round('shepherd', keeper, .68, ground(keeper.x, keeper.z) + 1.74),
+  ...bankSections.map(p => ({
+    ...rect('visitors', p, p.half + .15, 1.95, ground(p.x, p.z) + 2.35), yaw: p.yaw,
+  })),
   rect('boathouse', boathouse, .34 * boathouse.scale, .5 * boathouse.scale, boathouse.y + .95 * boathouse.scale),
   rect('eaves', boathouse, .421 * boathouse.scale, .5 * boathouse.scale, boathouse.y + .56 * boathouse.scale),
   round('rock', headland, headland.scale * .59, headland.y + .88 * headland.scale),

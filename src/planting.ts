@@ -73,11 +73,16 @@ function fern() {
   return geo
 }
 
+// The follow camera can retreat into the forest when the group fans out.
+// Clear near branches only while tracking, including the frozen K shot.
+export const walkClearance = { value: 0 }
+
 // Fade only the branches on the sightline instead of moving whole trees below the ground.
 // Dither the cutout so the opaque foliage still writes depth in the reflection pass.
 export function sightline(shader: T.WebGLProgramParametersWithUniforms, anchor: { value: T.Vector3 }) {
   shader.uniforms.anchor = anchor
-  shader.vertexShader = 'uniform vec3 anchor; varying float coverage;\n' + shader.vertexShader.replace(
+  shader.uniforms.walkClearance = walkClearance
+  shader.vertexShader = 'uniform float walkClearance; uniform vec3 anchor; varying float coverage;\n' + shader.vertexShader.replace(
     '#include <project_vertex>', `
     vec3 treePos=instanceMatrix[3].xyz;
     vec3 sight=anchor-cameraPosition;
@@ -88,6 +93,10 @@ export function sightline(shader: T.WebGLProgramParametersWithUniforms, anchor: 
     coverage=mix(.06,1.,smoothstep(width*.42,width+4.,gap));
     if(reach>8100.) coverage=smoothstep(width*.9,width+3.,distance(treePos,cameraPosition));
     coverage*=smoothstep(.3,3.,distance(treePos,cameraPosition)-width);
+    if(walkClearance>0.){
+      float d=distance(treePos.xz,cameraPosition.xz)-width;
+      coverage*=smoothstep(walkClearance-1.,walkClearance+1.5,d);
+    }
     #include <project_vertex>
   `)
   shader.fragmentShader = 'varying float coverage;\n' + shader.fragmentShader.replace(

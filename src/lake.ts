@@ -1,3 +1,4 @@
+import { lakeCompanions } from './companions'
 import { waterline } from './landmarks'
 import { cards, watchSeconds } from './revisit'
 import type { SceneProgress } from './journey'
@@ -154,8 +155,10 @@ export function lake(parent: T.Group, env: Atmos, journey: SceneProgress) {
     uniforms.strength.value = strength
   }
   const clouds = valleyMist(parent, env)
+  const companions = lakeCompanions(parent)
   const blossoms = distantFlowers(parent, env)
   return (t: number, camera: T.Camera) => {
+    companions(t, camera, !journey.cruising)
     clouds(t, camera)
     blossoms()
     uniforms.clock.value = t

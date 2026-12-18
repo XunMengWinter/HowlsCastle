@@ -8,7 +8,7 @@ const inline = (path) => readFileSync('dist/' + path, 'utf8')
 const data = (file, type, dir = 'dist/') =>
   'data:' + type + ';base64,' + readFileSync(dir + file).toString('base64')
 const texture = (key) => data(key + '.webp', 'image/webp', 'assets/standalone/')
-// Deflate only the runtime. GLBs and WebPs stay byte-identical, once per page.
+// Deflate the large hull losslessly to leave room for the three figures.
 const [{ output }] = await build({
   configFile: false,
   publicDir: false,
@@ -25,6 +25,7 @@ html = html.replace(/<script type="module"[^>]*src="\/?([^"]+)"><\/script>/, (_,
   let code = inline(path).replaceAll('/enamel-8k.webp', '')
   const media = []
   function bind(url, value) {
+    assert(value.length > 100, '离线资源为空 ' + url)
     assert(code.includes(url), '找不到离线资源 ' + url)
     code = code.replaceAll(url, '__inline_' + media.length + '__')
     media.push(value)
@@ -32,8 +33,11 @@ html = html.replace(/<script type="module"[^>]*src="\/?([^"]+)"><\/script>/, (_,
   for (const name of ['alpine', 'pasture', 'summits', 'enamel']) {
     bind('/' + name + (name === 'enamel' ? '.webp' : '.jpg'), texture(name))
   }
-  for (const name of ['village', 'lake', 'hull'])
+  for (const name of ['village', 'lake', 'companions'])
     bind('/' + name + '.glb', data(name + '.glb', 'model/gltf-binary'))
+  bind('/hull.glb', 'deflate:' + deflateRawSync(readFileSync('dist/hull.glb'), { level: 9 }).toString('base64'))
+  assert.equal(media.filter(item => item.startsWith('data:model/gltf-binary;base64,')).length, 3)
+  assert.equal(media.filter(item => item.startsWith('deflate:')).length, 1)
   const compressed = deflateRawSync(Buffer.from(code), { level: 9 }).toString('base64')
   return (
     '<script id="media" type="application/json">' +
@@ -47,7 +51,6 @@ html = html.replace(/<script type="module"[^>]*src="\/?([^"]+)"><\/script>/, (_,
     '</script>'
   )
 })
-assert.equal(html.match(/data:model\/gltf-binary;base64,/g)?.length, 3, '离线模型未完整内嵌')
 assert.equal(html.match(/data:image\/webp;base64,/g)?.length, 5, '离线底色、云图或牧场贴图缺失')
 assert(!html.includes('/enamel-8k.webp'), '离线版不能请求 8K')
 const size = Buffer.byteLength(html)

@@ -1,3 +1,4 @@
+import { lakeFrame } from './lake-walk'
 import { atCrest, atFarm, valleyEye } from './pasture/range'
 import { stationAt, stations, type Station } from './snow/terrain'
 import { places, visitAt, type Place } from './east/trails'
@@ -17,6 +18,10 @@ function easternView(id: string): id is Place { return id in places }
 export class Director {
   mode = 0
   lakeView = -1
+  private portraitDepth = 0
+  private trackWalk = false
+  private lookLag = new Vector2()
+  get followDistance() { return this.trackWalk ? this.portraitDepth : 0 }
   ridge: false | 'crest' | 'flock' | Station | Place = false
   private ridgeZoom = 1
   az = 0.89
@@ -37,7 +42,7 @@ export class Director {
   constructor(
     public cam: PerspectiveCamera,
     public walker: Walker,
-    canvas: HTMLCanvasElement,
+    private canvas: HTMLCanvasElement,
     hull: Group,
   ) {
     canvas.ondblclick = (event) => {
@@ -57,6 +62,7 @@ export class Director {
       this.range = 13.5
     }
     const zoom = (d: number) => {
+      this.trackWalk = false
       if (this.ridge) {
         this.ridgeZoom = clamp(this.ridgeZoom * Math.exp(-d), .67, 1.48)
         return
@@ -73,6 +79,7 @@ export class Director {
       { passive: false },
     )
     canvas.onpointerdown = (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return
       canvas.setPointerCapture(e.pointerId)
       this.pointers.set(e.pointerId, new Vector2(e.clientX, e.clientY))
       if (
@@ -87,8 +94,14 @@ export class Director {
     canvas.onpointermove = (e) => {
       const pt = this.pointers.get(e.pointerId)
       if (!pt) return
+      if (e.pointerType === 'mouse' && !(e.buttons & 3)) {
+        this.cancelDrag()
+        return
+      }
       const dx = e.clientX - pt.x,
         dy = e.clientY - pt.y
+      if (!dx && !dy) return
+      this.trackWalk = false
       const other = [...this.pointers.values()].find((p) => p !== pt)
       if (other) {
         const d = pt.distanceTo(other)
@@ -96,31 +109,56 @@ export class Director {
         zoom(Math.log(Math.max(1, d) / Math.max(1, pt.distanceTo(other))))
       } else {
         if (Math.abs(dx) + Math.abs(dy) > 1) this.release()
-        if (e.buttons === 2 && this.mode !== 3) this.level = clamp(this.level + dy * 0.035, 1, 20)
+        if (this.mode === 3) {
+          // In free flight forward is (-sin(az), -cos(az)). Looking right
+          // decreases azimuth. Use CSS pixels so adaptive DPR never changes gain.
+          const mouse = e.pointerType === 'mouse'
+          const gain = mouse ? clamp(2.1 / canvas.clientHeight, .002, .0036) : .0046
+          const sensitivity = gain * (mouse && e.buttons === 2 ? .35 : 1)
+          const pitch = this.tilt
+          this.az -= dx * sensitivity
+          this.tilt = clamp(pitch + dy * sensitivity, -1.49, 1.49)
+          if (mouse) {
+            this.lookLag.x -= dx * sensitivity
+            this.lookLag.y += this.tilt - pitch
+          }
+        } else if (e.buttons === 2) this.level = clamp(this.level + dy * 0.035, 1, 20)
         else {
-          this.az -= dx * 0.005 * (this.mode === 3 ? -1 : 1)
-          this.tilt = clamp(this.tilt + dy * 0.004, this.mode === 3 ? -1.51 : -0.88, 1.49)
+          this.az -= dx * .005
+          this.tilt = clamp(this.tilt + dy * .004, -.88, 1.49)
         }
         pt.set(e.clientX, e.clientY)
       }
     }
-    canvas.onpointerup = canvas.onpointercancel = (e) => {
+    canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
       this.release()
       this.pointers.delete(e.pointerId)
+      this.lookLag.set(0, 0)
     }
     canvas.oncontextmenu = (e) => e.preventDefault()
     window.addEventListener('blur', () => {
       this.keys.clear()
       this.stick.set(0, 0)
-      this.pointers.clear()
-      this.release()
+      this.cancelDrag()
     })
   }
-  release() {
+  cancelDrag() {
+    for (const id of this.pointers.keys()) {
+      if (this.canvas.hasPointerCapture(id)) this.canvas.releasePointerCapture(id)
+    }
+    this.pointers.clear()
+    this.lookLag.set(0, 0)
+    this.release()
+  }
+  private release() {
     clearTimeout(this.hold)
     this.turn = 0
   }
   switchTo(i: number) {
+    if (this.cam.zoom !== 1) {
+      this.cam.zoom = 1
+      this.cam.updateProjectionMatrix()
+    }
     if (i === 3 || this.mode === 3) {
       this.keys.clear()
       this.stick.set(0, 0)
@@ -135,10 +173,13 @@ export class Director {
     }
     this.mode = i
     this.lakeView = -1
-    this.release()
+    this.trackWalk = false
+    this.cancelDrag()
     this.from.copy(this.cam.position)
     this.oldTarget.copy(this.target)
-    this.blend = 1
+    // Free look starts at the current pose. Blending back towards the
+    // previous orbit target would swallow the first drag.
+    this.blend = i === 3 ? 0 : 1
     if (i === 3) {
       this.free.copy(this.cam.position)
       const d = this.cam.getWorldDirection(v())
@@ -234,11 +275,10 @@ export class Director {
   }
   lookAcrossLake(index = 0) {
     this.lakeView = index
+    this.trackWalk = index === 3 || index === 0
     const portrait = this.cam.aspect < 1
-    if (index === 0) {
-      this.free.set(201, -1.35, 96)
-      this.az = portrait ? .94 : .832
-      this.tilt = .098
+    if (this.trackWalk) {
+      this.free.copy(this.cam.position)
     } else {
       // Back away on narrow screens so the bow and the eaves stay in frame.
       const pier = index === 1
@@ -273,15 +313,35 @@ export class Director {
     const dest = v(),
       aim = v()
     if (this.mode === 3) {
-      const f = v(-sin(this.az) * cos(this.tilt), -sin(this.tilt), -cos(this.az) * cos(this.tilt))
+      if (fwd || side || keys.has('KeyE') || keys.has('KeyQ')) this.trackWalk = false
+      if (this.trackWalk) {
+        const close = this.lakeView === 3, compact = innerHeight <= 540
+        const { x, z, yaw, dx, dz, back, zoom } = lakeFrame(t, cam.aspect, close, compact)
+        if (cam.zoom !== zoom) {
+          cam.zoom = zoom
+          cam.updateProjectionMatrix()
+        }
+        this.portraitDepth = back
+        this.free.set(x + dx * back, 0, z + dz * back)
+        this.free.y = Math.max(ground(this.free.x, this.free.z) + 1.39,
+          ground(x, z) + (close ? 1.1 + .094 * back : 1.56 + .16 * back))
+        this.az = yaw
+        this.tilt = Math.atan2(this.free.y - ground(x, z) - (compact ? .58 : close ? .91 : 1.13), back)
+      }
+      // Filter only the last few pixels while dragging, with no coast on release.
+      this.lookLag.multiplyScalar(Math.exp(-dt * 55)).clampLength(0, .006)
+      const yaw = this.az - this.lookLag.x, pitch = this.tilt - this.lookLag.y
+      const f = v(-sin(yaw) * cos(pitch), -sin(pitch), -cos(yaw) * cos(pitch))
+      const rise = +keys.has('KeyE') - +keys.has('KeyQ')
       const speed = dt * (this.down('ShiftLeft', 'ShiftRight') ? 25 : 10)
-      this.free
-        .addScaledVector(f, fwd * speed)
-        .addScaledVector(v(cos(this.az), 0, -sin(this.az)), side * speed)
-      this.free.y += (+keys.has('KeyE') - +keys.has('KeyQ')) * speed
+      const movement = dest.copy(f).multiplyScalar(fwd)
+      movement.x += side * cos(yaw)
+      movement.z -= side * sin(yaw)
+      movement.y += rise
+      this.free.addScaledVector(movement.clampLength(0, 1), speed)
       this.free.y = clamp(this.free.y, ground(this.free.x, this.free.z) + 1.38, 210)
       dest.copy(this.free)
-      aim.copy(dest).addScaledVector(f, 30)
+      aim.copy(dest).addScaledVector(f, this.followDistance || 30)
     } else {
       const film = this.mode === 2
       if (this.mode === 4 && !this.pointers.size && (fwd || side || this.stick.lengthSq())) {

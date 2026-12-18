@@ -23,7 +23,7 @@ try {
   await p.waitForTimeout(650)
   for (const asset of ['clouds.jpg', 'alpine.jpg', 'hull.glb', 'village.glb', 'lake.glb', 'enamel.webp']) assert.equal(count(asset), 1)
   assert.equal(count('enamel-8k.webp'), 0)
-  for (const key of ['summits.jpg', 'pasture.jpg']) assert.equal(count(key), 0)
+  for (const key of ['summits.jpg', 'pasture.jpg', 'companions.glb']) assert.equal(count(key), 0)
   const capable = await p.evaluate(() => {
     const gl = document.querySelector('body > canvas').getContext('webgl2')
     return gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192 && navigator.deviceMemory >= 8 &&
@@ -41,7 +41,7 @@ try {
   assert.equal(count('enamel-8k.webp'), +capable)
   await p.locator('#journey').click()
   await p.waitForTimeout(1250)
-  for (const key of ['summits.jpg', 'pasture.jpg']) assert.equal(count(key), 1)
+  for (const key of ['summits.jpg', 'pasture.jpg', 'companions.glb']) assert.equal(count(key), 1)
   for (const name of ['lake', 'harbour', 'headland']) {
     await p.keyboard.press('l')
     await p.waitForTimeout(350)
@@ -89,7 +89,7 @@ try {
     await p.keyboard.press('Escape')
     await p.waitForSelector('#pasture', { state: 'hidden' })
   }
-  for (const key of ['summits.jpg', 'pasture.jpg', 'hull.glb', 'enamel.webp']) assert.equal(count(key), 1)
+  for (const key of ['summits.jpg', 'pasture.jpg', 'companions.glb', 'hull.glb', 'enamel.webp']) assert.equal(count(key), 1)
   assert.equal(count('enamel-8k.webp'), +capable)
   assert(requests.every((r) => r.startsWith(url)))
   assert.deepEqual(errors, [])

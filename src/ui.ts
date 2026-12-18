@@ -79,6 +79,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
       ['camera', '花湖远眺'],
       ['harbour', '蓝顶码头'],
       ['cape', '白石岬'],
+      ['camera', '湖畔合影'],
       ['film', '山脊牧场'],
       ['cruise', '自动巡航'],
     ],
@@ -87,8 +88,8 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     elapsed = 0
   function view(i: number, hint = true) {
     close()
-    if (i === 8) return pasture()
-    if (i === 9) return cruise()
+    if (i === 9) return pasture()
+    if (i === 10) return cruise()
     if (i >= 5) {
       if (!journey.active) return
       view(3, false)
@@ -103,7 +104,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     d.switchTo(i)
     refresh()
     if (i === 3 && hint && !$('hud').hidden)
-      toast(touch ? '拖动环顾 · 方向键飞行 · 罗盘返回' : '拖动环顾 · WASD 飞行 · Q / E 升降 · R 返回')
+      toast(touch ? '拖动环顾 · 方向键飞行 · 罗盘返回' : '左键环顾 · 右键微调 · WASD 移动 · Q / E 升降')
     $('pad').hidden = !touch || i !== 3
     $('stick').hidden = !touch || i === 3
     $('thrust').hidden = !touch
@@ -121,7 +122,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     $('selectors').append(wrap)
     button.onclick = () => {
       if (i === 2) {
-        for (const item of [...panel.children].slice(5, 8)) item.toggleAttribute('hidden', !journey.active)
+        for (const item of [...panel.children].slice(5, 9)) item.toggleAttribute('hidden', !journey.active)
       }
       const show = panel.hidden
       close()
@@ -219,7 +220,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
   $('help').onclick = () => {
     d.keys.clear()
     releaseStick()
-    d.release()
+    d.cancelDrag()
     help.showModal()
   }
   $('close').innerHTML = icon('close')
@@ -279,8 +280,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     close()
     releaseStick()
     d.keys.clear()
-    d.pointers.clear()
-    d.release()
+    d.cancelDrag()
     $('toast').hidden = true
   }
   const trip = travel(journey, d, sound, clearInput, view)
@@ -294,7 +294,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     if (k === 'Space') $('flight').click()
     if (k === 'KeyP') $('walk').click()
     if (k === 'KeyC') view((d.mode + 1) % 5)
-    if (k === 'KeyL' && journey.active) view(5 + (d.lakeView + 1) % 3)
+    if (k === 'KeyL' && journey.active) view(5 + (d.lakeView + 1) % 4)
     if (k === 'KeyG') pasture()
     if (k === 'KeyT') cruise()
     if (k === 'KeyR') view(0)

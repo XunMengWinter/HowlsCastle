@@ -33,6 +33,9 @@ export function snowCountry(scene: T.Scene, sound: Soundscape) {
       details = highCountry(group, anchor)
       update = shelters(group)
     }
+    // The lake panorama supplies its own peaks. A parked castle to the north
+    // must not draw distant crags above the unloaded terrain behind the lake.
+    group.visible = Math.hypot(cam.position.x - 184, cam.position.z - 63) > 64
     details!(cam.position, print)
     anchor.value.copy(p).y += 9
     const spot = walker.flight.stage === 'ground' ? stationAt(p) : undefined

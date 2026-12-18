@@ -14,6 +14,7 @@ import { Walker } from './walk'
 import { rig } from './metal'
 import { sky } from './sky'
 import { meadow } from './meadow'
+import { walkClearance } from './planting'
 import { hamlets } from './hamlet'
 import { Director } from './camera'
 import { effects } from './effects'
@@ -164,6 +165,7 @@ async function main() {
       director.update(dt, t)
       hud.update(dt)
     }
+    walkClearance.value = watching ? 0 : director.followDistance
     const framed = !watching && director.ridge === 'crest'
     fx.update(step, clock, view, actor.flight)
     farms(view.position, clock, env.night + env.sunset * .52, p, step)

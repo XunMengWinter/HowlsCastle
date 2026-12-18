@@ -18,7 +18,7 @@ export async function lab(fixed = false, options = {}) {
         return code
           .replace('let t = 0,', `window.lab = {
             walker, director, renderer, scene, journey, hud, env, pasture, cruise,
-            tick: (dt) => frame(prev + 1000 * dt), rewind: () => { t = 0 }
+            tick: (dt) => frame(prev + 1000 * dt), rewind: (time = 0) => { t = time }
           }; let t = 0,`)
           .replace('if (displayed > 3 &&', fixed ? 'if (false &&' : 'if (displayed > 3 &&')
           .replace('const driving =', 'window.pilot?.(dt); const driving =')
@@ -39,7 +39,7 @@ export async function lab(fixed = false, options = {}) {
       contentType: file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html',
       body: item.type === 'chunk' ? item.code : item.source,
     })
-    if (['hull.glb', 'village.glb', 'lake.glb', 'enamel.webp', 'enamel-8k.webp', 'clouds.jpg', 'alpine.jpg', 'summits.jpg', 'pasture.jpg'].includes(file)) {
+    if (['hull.glb', 'village.glb', 'lake.glb', 'companions.glb', 'enamel.webp', 'enamel-8k.webp', 'clouds.jpg', 'alpine.jpg', 'summits.jpg', 'pasture.jpg'].includes(file)) {
       return route.fulfill({ path: resolve('public', file) })
     }
     return route.abort()

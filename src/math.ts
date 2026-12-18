@@ -33,8 +33,9 @@ export function ground(x: number, z: number) {
   )
   const d = lakeShore(x, z)
   if (d > 32) return eastHeight(x, z, alpineHeight(x, z, mergePasture(x, z, h)))
+  // Feather the raised flower bank across the path at the west inlet.
   const bank = waterY + 0.18 + MathUtils.smoothstep(d, 0, 10) * 1.2
-    + (z > 15 && x > 134 ? 0.42 * MathUtils.smoothstep(d, -0.25, 1.4)
+    + (z > 15 ? .42 * MathUtils.smoothstep(x, 130, 138) * MathUtils.smoothstep(d, -0.25, 1.4)
       * (1 - MathUtils.smoothstep(d, 2, 9)) : 0)
   const terrain = lerp(bank, h, MathUtils.smoothstep(d, 10, 32))
   const ramp = MathUtils.smoothstep(abs(x - sites.bridge.x), 11.25, 26)

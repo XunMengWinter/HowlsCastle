@@ -5,6 +5,7 @@ import { red, bridgeZ, halfSpan, houses, oldCherry, teaHouse } from './east/trai
 import { snowLine } from './snow/terrain'
 import { sightline } from './planting'
 import { pier } from './landmarks'
+import { pathDistance } from './lake-path'
 import { village } from './village'
 import { streamBed, sites, field, roadDistance, shore, woodland } from './world'
 import type { Flight } from './flight'
@@ -141,10 +142,12 @@ function patch(ix: number, iz: number, mat: T.Material, active: boolean) {
     if (active && (shore(x, z) < (lakeside ? .28 : 1) || streamBed(x, z) < 1.5 || field(x, z) || verge < 2.1 ||
       (Math.abs(x - sites.bridge.x) < 11.5 && Math.abs(z) < 13))) continue
     tint(x, z, col)
-    const h = (1 - .66 * pasture) * (0.25 + rand() * 0.41) * (0.45 + noise(x * 0.44, z * 0.44))
+    // Keep the same seeded flower pattern, with shorter stems around the three figures.
+    const cut = active ? .35 + .65 * T.MathUtils.smoothstep(pathDistance(x, z), 1.7, 3.6) : 1
+    const h = cut * (1 - .66 * pasture) * (0.25 + rand() * 0.41) * (0.45 + noise(x * 0.44, z * 0.44))
     const a = rand() * tau
     const flower = j < (lakeside ? 630 : pasture > .5 ? 86 : 305) && noise(x * 0.24, z * 0.24) + rand() * 0.58 > 0.78
-    const b = (flower ? (1 - .71 * pasture) * (0.55 + rand() * 0.51) * (lakeside ? .77 : 1) : h * (lakeside ? .74 : 1)) * (0.28 + 0.72 * T.MathUtils.smoothstep(verge, 2, 3.5)),
+    const b = (flower ? cut * (1 - .71 * pasture) * (0.55 + rand() * 0.51) * (lakeside ? .77 : 1) : h * (lakeside ? .74 : 1)) * (0.28 + 0.72 * T.MathUtils.smoothstep(verge, 2, 3.5)),
       w = flower ? 0.014 : 0.021 + rand() * 0.044
     const dx = w * cos(a),
       dz = w * sin(a),
@@ -173,7 +176,7 @@ function patch(ix: number, iz: number, mat: T.Material, active: boolean) {
     }
     if (!flower) continue
     const type = Math.floor(5 * ((0.76 * noise(x * 0.38, z * 0.38) + 0.62 * rand()) % 1))
-    const r = (0.103 + rand() * 0.091) * (lakeside ? .74 : 1),
+    const r = Math.sqrt(cut) * (0.103 + rand() * 0.091) * (lakeside ? .74 : 1),
       pc = petals[lakeside && type === 2 ? 4 : type],
       cc = type === 2 ? pollen : middle
     const ax = rand() * 1.42 - 0.71,
