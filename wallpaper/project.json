@@ -1,0 +1,35 @@
+{
+  "title": "山脊牧场 · Ridge Pasture",
+  "description": "雪峰下，羊群在山坡上吃草，机械城堡踏过云雾。24 秒实时三维循环，可切换构图、画质与环境声。",
+  "type": "web",
+  "file": "index.html",
+  "preview": "preview.jpg",
+  "visibility": "private",
+  "general": {
+    "properties": {
+      "schemecolor": {
+        "order": 0, "text": "ui_browse_properties_scheme_color", "type": "color", "value": "0.38 0.64 0.79"
+      },
+      "view": {
+        "order": 1, "text": "构图", "type": "combo", "value": "wide",
+        "options": [
+          { "label": "山脊全景", "value": "wide" },
+          { "label": "原构图", "value": "shot" },
+          { "label": "羊群近景", "value": "flock" }
+        ]
+      },
+      "quality": {
+        "order": 2, "text": "渲染画质", "type": "combo", "value": "balanced",
+        "options": [
+          { "label": "节能", "value": "eco" },
+          { "label": "均衡", "value": "balanced" },
+          { "label": "高清", "value": "high" }
+        ]
+      },
+      "volume": {
+        "order": 3, "text": "环境声", "type": "slider", "value": 0,
+        "min": 0, "max": 100, "step": 1
+      }
+    }
+  }
+}

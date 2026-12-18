@@ -11,6 +11,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/standalone.mjs",
+    "build:wallpaper": "tsc -p wallpaper && node scripts/build-wallpaper.mjs",
+    "check:wallpaper": "npm run build:wallpaper && node scripts/check-wallpaper.mjs",
     "deploy": "tsc --noEmit && vite build && cf deploy ./dist",
     "preview": "vite preview",
     "model:village": "node scripts/repair-mill.mjs && node scripts/village-models.mjs",
