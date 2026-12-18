@@ -1,12 +1,12 @@
 # 哈尔的移动城堡 · Howl’s Moving Castle
 
-用 Three.js 和 TypeScript 制作的非官方 3D 互动作品。你可以驾驶四足机械城堡翻越雪山，步行穿过樱花谷，也可以开启自动巡航，坐看风车草原的清晨和海边小镇的灯火。支持键鼠、触屏和单文件离线游玩。
+用 Three.js 和 TypeScript 制作的非官方 3D 互动作品。你可以驾驶四足机械城堡登上山脊牧场、翻越北境雪山、步行穿过樱花谷，也可以开启自动巡航，坐看风车草原的清晨和海边小镇的灯火。支持键鼠、触屏和单文件离线游玩。
+
+**在线体验**：[打开主世界](https://howls-castle.aicoding101.app) · [直达山脊牧场](https://howls-castle.aicoding101.app/#pasture) · [直达自动巡航](https://howls-castle.aicoding101.app/#cruise)
 
 **V2.4 · 海边小镇与自动巡航**　[快速开始](#快速开始) · [巡航时刻表](docs/auto-cruise.md) · [樱花谷与海边小镇](docs/east-journey.md) · [摄影与登山](docs/north-and-photo.md) · [操作速查](#陆空驾驶) · [更新记录](CHANGELOG.md)
 
-可直接[在线体验](https://howls-castle.aicoding101.app)。网站单独部署，版本可能与仓库不同。要体验本页介绍的全部功能，请在本地运行或[生成离线版](#生成离线版)。
-
-![从清晨的风车村到星夜的望潮灯塔，自动巡航沿途实景](screenshots/cruise/journey.jpg)
+![在开放世界中驾驶城堡登上山脊牧场，按 J 从山谷回望](screenshots/pasture/explore.jpg)
 
 ## 第一次打开
 
@@ -18,13 +18,15 @@
 
 ## 自动巡航 · 一日环游
 
+![从清晨的风车村到星夜的望潮灯塔，自动巡航沿途实景](screenshots/cruise/journey.jpg)
+
 全程约 **13 分钟、2.64 公里**。城堡过石桥后从湖岸起飞，在牧场落地，翻过雪山后步行穿过樱花谷。黄昏抵达灯塔，等海上的白帆回灯，再穿过森林和麦田回到起点。每圈自动起降三次，循环播放。
 
 - **选站**　按 **M** 或点「路线」，点地图上 10 个编号之一，或从列表中选择 21 个具体站点。想直接看灯号，可选「望潮灯塔」，约 10 秒后留意画面左侧的帆船。
 - **观景**　按 **P** 或空格暂停，**C** 切换运镜与跟随，**K** 拍照。保持页面在前台，约 4 秒后控制栏会自动隐藏。轻触画面或移动鼠标即可唤回。
 - **续播**　按 **T** 或 **Esc** 回到巡航前的旅程。再次进入巡航时会恢复位置、飞行阶段和镜头模式。想重看开场，在路线图点「从头出发」。巡航不改变探索进度。
 
-[查看时刻表和操作指南](docs/auto-cruise.md) · [高清路线图](screenshots/cruise/route.png) · [本地开发直达巡航](http://localhost:5173/#cruise) · 构建后可双击 **自动巡航.html**。
+[在线直达巡航](https://howls-castle.aicoding101.app/#cruise) · [查看时刻表和操作指南](docs/auto-cruise.md) · [高清路线图](screenshots/cruise/route.png) · [本地开发直达](http://localhost:5173/#cruise) · 构建后可双击 **自动巡航.html**。
 
 ## 从樱花谷走到海边
 
@@ -66,15 +68,15 @@
 
 ## 山脊牧场
 
-![在探索中驾驶城堡登上山脊，按 J 从山谷回望](screenshots/pasture/explore.jpg)
+![G 键山脊牧场全景：完整城堡、飘动云海与山坡上的 46 只羊](screenshots/pasture/wide.jpg)
 
 **自己开上山。** 进入探索，按 **M** 或点小地图，选择[「牧场指路」](screenshots/pasture/route.jpg)，点「继续旅行」。从风车村西边的羊形路牌转向北方，沿金色虚线驾驶。经过羊铃草地后继续上坡，在山脊停步。可从西坡回到出发地，也可经溪水上游前往石桥东岸。
 
 靠近两处地点时，按 **J** 或点「羊群近景」「山脊远眺」。仍可操纵同一座城堡，按 **H** 隐藏界面，再按 **J** 回到跟随。羊群会抬头避让，开启声音后能听到羊铃。两处足迹都要在地面取得，飞行时可在羊群东侧的空地降落。足迹单独存入原旅行记录，四区地标、邮票和明信片的总数不变。
 
-**单独观景。** 随时按 **G** 或在视角菜单选择「山脊牧场」，暂停当前旅程，观看 [24 秒循环镜头](screenshots/pasture/shot.jpg)。轻触或移动鼠标显示控制栏，拖动取景，滚轮或双指缩放。按 **C** 切换原构图、[全景](screenshots/pasture/wide.jpg)和[羊群近景](screenshots/pasture/flock.jpg)，P 或空格暂停，R 重看，G 或 Esc 回到原处。
+**单独观景。** 随时按 **G** 或在视角菜单选择「山脊牧场」，暂停当前旅程，观看 24 秒循环镜头。轻触或移动鼠标显示控制栏，拖动取景，滚轮或双指缩放。按 **C** 切换[原构图](screenshots/pasture/shot.jpg)、全景和[羊群近景](screenshots/pasture/flock.jpg)，P 或空格暂停，R 重看，G 或 Esc 回到原处。
 
-本地启动后也可直接访问 [山脊牧场](http://localhost:5173/#pasture)，或在构建后双击根目录的 **山脊牧场.html**。详见[场景制作与验证记录](docs/pasture.md)。
+也可直接[在线直达山脊牧场](https://howls-castle.aicoding101.app/#pasture)、本地启动后访问 [localhost:5173/#pasture](http://localhost:5173/#pasture)，或在构建后双击根目录的 **山脊牧场.html**。详见[场景制作与验证记录](docs/pasture.md)。
 
 ## 开放世界 V2
 
@@ -83,6 +85,21 @@
 风车村和湖区使用两批共 11 个 Tripo 场景模型。进入探索后连按 **L**，依次欣赏花湖、蓝顶码头和白石岬。四区的邮票还会解锁重访线索，集齐四张明信片可在邮册看到「四时留影」纪念章。
 
 城堡的翅膀、四条机械腿和足爪都来自同一个 Tripo GLB。每条腿都有独立的髋、膝、踝位置，行走时会根据山坡和转向调整落点。想了解最初的无腿模型和创作设想，可以阅读[初始创作 Prompt](PROMPT.md)。
+
+## 水晶湖泊 · 花湖远眺
+
+![从东南岸眺望雪峰、花岛与风车村](screenshots/lake/noon.jpg)
+
+进入探索后，打开底部视角菜单，选择「花湖远眺」「蓝顶码头」或「白石岬」。也可连按 L 切换。自动前进暂停，城堡留在原地或减速停下。用自由镜头环顾雪山，按 H 隐藏界面，按 R 或点击罗盘返回城堡。再次出发可以按 P 或手动驾驶。
+
+| 黄昏 | 星夜 | 蓝顶码头 |
+| --- | --- | --- |
+| ![晚霞里的雪峰](screenshots/lake/dusk.jpg) | ![月光映在水面](screenshots/lake/stars.jpg) | ![蓝顶船屋与系泊船只](screenshots/lake/pier.jpg) |
+
+- `src/world.ts` 的岸线同时用于地形、地图、水面和安全落点检查。花岛可从上空飞过，面积不足以展开四足的地方无法降落。自由镜头不会替城堡解锁地标。
+- `src/lake.ts` 通过 Three.js 的反射相机绘制近处的雪峰、船只和岸边景物，雨天叠加水纹。远处逐渐切换为低成本水色。近景花草不参与第二次渲染，远处花点和低雾参与倒影。
+- 湖区天际的远山沿用背景画，牧场以北的雪山可沿路登顶。内置 imagegen 参考用户提供的湖景画面另绘雪山和云层，见[生成提示词](scripts/alpine-prompt.txt)。蓝顶船屋和木质码头各用独立模型，红舷帆船和青绿划艇在栈道两侧系泊。白石岬由高主岩和旋转复用的低岸岩组成。
+- `npm run check:lake` 用 Chrome 检查湖景入口、反射启用状态、镜头和探索进度分离、触屏布局及返回城堡，截图写到 `test-results/lake/`。
 
 ## 快速开始
 
@@ -189,6 +206,9 @@ npm run build
 
 ## 开发与验证
 
+<details>
+<summary>展开查看全部测试、构建、部署与模型导出命令</summary>
+
 首次检查建议先运行 `npm test` 和 `npm run build`。浏览器检查依赖桌面版 Google Chrome，测试脚本使用项目内的 Playwright。
 
 ```sh
@@ -221,22 +241,12 @@ npm run check:cruise
 - `npm run model:village` 用本次 Tripo 的五个原始 GLB 重新制作村庄。需要 cwebp 和本地 `设计资产/场景模型/Tripo原始模型/`。此命令会生成 `设计资产/场景模型/风车本体-修复.glb` 和 `public/village.glb`，不会重新导出城堡。原件和修复细节见[风车村模型接入说明](docs/village-models.md)。
 - `npm run model` 供持有本次 Tripo 原始 GLB 的开发者重新导出。需要安装 cwebp，并保留 `设计资产/tripo_convert_c4b34c17-9a86-4f3d-8701-c580283e8097.glb`。脚本会覆盖 `public/hull.glb`、`public/enamel.webp` 和 `public/enamel-8k.webp`。更换源模型时需重新测量腿座、窗户和烟囱位置。
 
-## 水晶湖泊 · 花湖远眺
-
-![从东南岸眺望雪峰、花岛与风车村](screenshots/lake/noon.jpg)
-
-进入探索后，打开底部视角菜单，选择「花湖远眺」「蓝顶码头」或「白石岬」。也可连按 L 切换。自动前进暂停，城堡留在原地或减速停下。用自由镜头环顾雪山，按 H 隐藏界面，按 R 或点击罗盘返回城堡。再次出发可以按 P 或手动驾驶。
-
-| 黄昏 | 星夜 | 蓝顶码头 |
-| --- | --- | --- |
-| ![晚霞里的雪峰](screenshots/lake/dusk.jpg) | ![月光映在水面](screenshots/lake/stars.jpg) | ![蓝顶船屋与系泊船只](screenshots/lake/pier.jpg) |
-
-- `src/world.ts` 的岸线同时用于地形、地图、水面和安全落点检查。花岛可从上空飞过，面积不足以展开四足的地方无法降落。自由镜头不会替城堡解锁地标。
-- `src/lake.ts` 通过 Three.js 的反射相机绘制近处的雪峰、船只和岸边景物，雨天叠加水纹。远处逐渐切换为低成本水色。近景花草不参与第二次渲染，远处花点和低雾参与倒影。
-- 湖区天际的远山沿用背景画，牧场以北的雪山可沿路登顶。内置 imagegen 参考用户提供的湖景画面另绘雪山和云层，见[生成提示词](scripts/alpine-prompt.txt)。蓝顶船屋和木质码头各用独立模型，红舷帆船和青绿划艇在栈道两侧系泊。白石岬由高主岩和旋转复用的低岸岩组成。
-- `npm run check:lake` 用 Chrome 检查湖景入口、反射启用状态、镜头和探索进度分离、触屏布局及返回城堡，截图写到 `test-results/lake/`。
+</details>
 
 ## 高清模型与性能
+
+<details>
+<summary>展开查看仓库资产清单、减面规格与 8K 按需加载条件</summary>
 
 | 仓库资产 | 网站版 | 离线单文件 |
 | --- | --- | --- |
@@ -253,7 +263,12 @@ npm run check:cruise
 - `src/castle.ts` 负责模型原点、比例、贴图和细节切换。近景和远景共享材质，按相机距离、屏幕比例与渲染分辨率选择一档绘制。原始材质有 8K 底色贴图、粗糙度 0.9 和金属度 0，没有独立法线、金属度或粗糙度贴图。场景使用云图生成环境反射，雨天降低机身粗糙度。
 - 在网站版的环绕视角中双击机身，停留约一秒即可观察近景。浏览器需报告至少 8 GB 内存、支持 8192 纹理和精细指针，且未开启省流量模式。相机距机身中心小于 17 个场景单位、渲染分辨率系数至少为 0.95，持续超过 0.65 秒才会请求 8K。条件不足或下载失败时继续使用 4K。
 
+</details>
+
 ## 作品结构
+
+<details>
+<summary>展开查看源码模块说明</summary>
 
 - `src/cruise/` 定义巡航线路、步行与飞行控制、运镜、路线图、操作和独立的续播位置。地图和驾驶使用同一组坐标。
 - `src/east/` 中的 `trails.ts` 和 `terrain.ts` 定义东部路线、溪流、桥面与海岸。`grove.ts`、`valley.ts` 负责樱花和红桥，`streets.ts`、`town.ts` 负责街巷、帆船和灯号。`letters.ts` 提供两张明信片插画。
@@ -270,6 +285,8 @@ npm run check:cruise
 - `src/meadow.ts`、`src/hamlet.ts` 和 `src/sky.ts` 管理分块草地、风车村、远山、云层、日月和雾效。云层纹理由内置 imagegen 生成，JPG 位于 `public/clouds.jpg`，完整生成提示词见 [sky-prompt.txt](scripts/sky-prompt.txt)。
 - `src/effects.ts` 驱动旗帜、蒸汽、鸟群、扬尘、窗灯、雨丝、飘雪和光点。`src/sound.ts` 通过 Web Audio 实时合成原创旋律、风声与机械落脚声，默认静音。
 - `src/camera.ts`、`src/ui.ts` 分别处理镜头和交互。`src/main.ts` 负责加载和逐帧更新。
+
+</details>
 
 ## 已知边界
 
