@@ -1,0 +1,156 @@
+#guidance #sky-button {
+  color: #ffedbd;
+  gap: 6px;
+  min-height: 34px;
+  line-height: 1.45;
+  background: linear-gradient(110deg, #10383ceb, #235857dc);
+}
+#sky-button svg { width: 17px; height: 17px; flex-shrink: 0; }
+#guide {
+  color: #2e4541;
+  background: linear-gradient(116deg,#fff5da,#efdeb9);
+  border: 1px solid #fee5b3;
+  border-radius: 14px;
+  display: grid;
+  grid-template-columns: 52% 1fr;
+  align-items: center;
+  overflow: hidden;
+  text-align: left;
+}
+#sky-tabs {
+  grid-column: 1/-1;
+  display: flex;
+  background: #e5d1ac;
+}
+#sky-tabs button {
+  flex: 1;
+  gap: 6px;
+  min-height: 45px;
+  font: bold 16px var(--font);
+  border-bottom: 2px solid transparent;
+}
+#sky-tabs small { font: italic 13px Georgia,serif; color: #966438; }
+#sky-tabs button.marked small::before { content:'✦ '; }
+#book #sky-tabs button:is(:hover,[aria-pressed=true]) {
+  background: #fff4d9;
+  color: #8c4029;
+  border-color: #b66635;
+}
+#sky-plate {
+  padding: 15px;
+  text-align: center;
+  font: 13px/1.7 var(--font);
+  color: #815839;
+}
+#sky-art svg, #sky-photo {
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio: 1.24;
+  object-fit: contain;
+  background:#fff9e8;
+  border:7px solid #fffbec;
+  box-shadow: 1px 7px 16px #643f2838;
+  transform:rotate(-2deg);
+  margin: 6px auto 17px;
+  fill: initial;
+  stroke: none;
+}
+#sky-story { padding: 26px 20px 26px 14px; }
+#sky-heading { position:static; display:flex; align-items:center; gap:12px; text-shadow:none; }
+#sky-story h2 { color:#164843; font:bold 27px var(--font); letter-spacing:.1em; margin:0; }
+#sky-status { border:1px solid; color:#a24e32; border-radius:4px; padding:3px 6px; font-size:12px; transform:rotate(-4deg); }
+#sky-facts { font-size:13px; margin-top:9px; color:#84552e; }
+#book #sky-note, #book #sky-task { font: 15px/1.7 var(--font); margin:12px 0; color:#57422b; }
+#book #sky-task { line-height:1.65; font-family:inherit; font-size:14px; color:#264943; border-top:1px dashed #9e724666; padding-top:12px; }
+#sky-actions { display:flex; gap:6px; flex-wrap:wrap; }
+#sky-actions button, #sky-flip { background:#22605a; border-radius:25px; font-size:13px; color:#fff5d9; padding:10px 13px; }
+#sky-actions button:not(:first-child), #sky-flip { color:#224943; border:1px solid #2f5c5380; background:transparent; }
+#book #guide button:not(#sky-tabs button):hover { color:white; background:#164843; }
+@media (max-width:770px) and (min-height:541px) {
+  #guide { grid-template-columns: 100%; text-align:center; }
+  #guide #sky-tabs button { font-size:13px; min-height:39px; }
+  #sky-tabs small { display:none; }
+  #sky-plate { padding:8px 0 0; }
+  #sky-art svg, #sky-photo { width:auto; height:min(24dvh, 54vw); margin-bottom:9px; }
+  #sky-story { padding: 9px 14px 14px; }
+  #sky-heading, #sky-actions {justify-content:center;}
+  #sky-story h2 {font-size:21px;}
+  #book #sky-note, #book #sky-task {font-size:13px; margin:6px auto; padding-top:4px;}
+  #sky-facts {margin-top:5px;}
+  #sky-actions button, #sky-flip { font-size:12px; padding:8px 10px; }
+}
+@media (max-height:540px) {
+  #book:has(#guide:not([hidden])) #counts {display:none;}
+  #book .tabs { padding-right:28px; }
+  #guide { grid-template-columns:39% 1fr; margin-top:4px; }
+  #sky-tabs button {min-height:29px; font-size:13px;}
+  #sky-story {padding:7px;}
+  #sky-story h2 {font-size:18px;}
+  #sky-art svg, #sky-photo { margin:1px auto 6px; height:33dvh; width:auto; max-width:100%; }
+  #sky-plate {padding:5px; font-size:11px;}
+  #sky-facts, #book #sky-task {font-size:12px; padding-top:4px; margin:4px 0;}
+  #book #sky-note {display:none;}
+  #sky-actions button, #sky-flip {font-size:11px;padding:6px 8px;}
+}
+@media (max-width: 610px) and (max-height:540px) {
+  #book #counts {position:static; margin:4px auto;}
+  #book .tabs button {font-size:12px; padding-inline:3px;}
+}
+@media (max-width: 389px) {
+  #book .tabs { padding-right: 36px; gap: 0; }
+  #book .tabs button { font-size: clamp(11px, 3.55vw, 13px); letter-spacing: 0; }
+}
+@media (max-height: 360px) {
+  #travel #guidance { gap: 2px; }
+  #travel #guidance > * { padding-block: 4px; }
+  #guidance #sky-button { min-height: 27px; }
+}
+@media (max-width:770px) and (min-height:541px) and (max-height:710px) {
+  #sky-art svg, #sky-photo {height:20dvh;}
+  #book #sky-note {display:none;}
+  #book:has(#guide:not([hidden])) #counts { margin:5px 0; }
+  #sky-plate {font-size:11px;}
+  #sky-story {padding:5px 10px 8px;}
+  #sky-story h2 {font-size:18px;}
+  #sky-actions button {padding-inline:7px;}
+}
+@media (max-height:355px) {
+  #book:has(#guide:not([hidden])) #map-tip {display:none;}
+  #sky-art svg, #sky-photo {height:31dvh;}
+  #sky-flip {padding:4px;}
+  #sky-tabs button {min-height:26px;}
+}
+#sky-volumes {grid-column:1/-1;display:flex;align-items:stretch;background:#dbc299;}
+#sky-volumes #sky-tabs {flex:1;min-width:0;}
+#sky-volumes > button {width:39px;font:26px Georgia,serif;color:#64452a;}
+#book #sky-volumes > button:hover {background:#ffedbd}
+#sky-duet {
+  position:absolute;left:50%;translate:-50% 0;bottom:calc(4.6vh + 80px);
+  background:#122f35ee;border:1px solid #efd395;border-radius:26px;padding:6px 8px 6px 16px;
+  display:flex;align-items:center;gap:8px;font: bold 15px var(--font);color:var(--gold);white-space:nowrap;
+}
+#sky-score {letter-spacing: .1em;min-width:85px;text-align:center;}
+#sky-duet button {border-radius:20px;gap:6px;background:#b2e6de;color:#183b41;padding:10px 15px;}
+#sky-duet #sky-high {background:#ffdda0;}
+@media (pointer:coarse) {#sky-duet kbd {display:none;}}
+@media(max-width:770px) {
+  #sky-volumes > button {width:30px;}
+  #guide #sky-tabs button {font-size:clamp(11px,3.15vw,13px);white-space:nowrap;}
+  #sky-duet {font-size:13px;display:grid;grid-template-columns:1fr 1fr;padding:6px;border-radius:19px;gap:5px;bottom:119px;}
+  #sky-score {grid-column:span 2;}
+  #sky-duet button {padding:10px 13px;}
+  #sky-actions button {padding:7px 9px;}
+}
+@media(max-height:540px) {
+  #sky-duet {bottom:82px;}
+  #sky-volumes > button {font-size:20px;}
+  #sky-actions button {font-size:11px;padding:6px 7px;}
+}
+@media (max-width:770px) and (min-height:541px) {
+  #sky-duet {position:fixed;bottom:max(120px, calc(env(safe-area-inset-bottom) + 88px));}
+}
+@media (max-width:390px) and (pointer:coarse) {
+  #sky-duet {left:calc(50% + 28px);}
+  #sky-score {font-size:12px;letter-spacing:0;}
+}

@@ -1,6 +1,8 @@
+import { havens,siteAt,type CloudLog, type Haven } from './clouds/routes.ts'
+import { island, deck, deckFloor, landingRadius, rim, tower, towerGap } from './skyfolk/islet.ts'
 import { easternZone } from './east/trails.ts'
 import { overFlock } from './pasture/range.ts'
-import { shore, clearance, oldNorth } from './world.ts'
+import { shore, clearance, oldNorth, distance } from './world.ts'
 import { v, ground, damp, sin, cos, PI, tau } from './math.ts'
 import { Flight } from './flight.ts'
 import { constrain, flyingRadius, walkingRadius, room } from './collision.ts'
@@ -13,6 +15,19 @@ export class Walker {
   terrain = ground
   flight = new Flight()
   exploring = false
+  islandOpen = false
+  onIsland = false
+  platform: Haven | undefined = undefined
+  clouds: CloudLog | undefined = undefined
+  get airfield() {
+    const id = this.platform ?? (this.clouds && siteAt(this.clouds,this.position,81))
+    if (id) {
+      const h=havens[id]
+      return {id,center:h,height:h.y,name:h.name,obstacle:h.tower, post:{x:h.x+h.dx,z:h.z+h.dz}}
+    }
+    if(this.islandOpen && distance(this.position,island)<81)
+      return {id:undefined,center:island,height:deck,name:'回音屿',obstacle:'钟楼',post:tower}
+  }
   warning = ''
   private contact = false
   // Keep drive demand separate from the projected stride. Feeding the shorter
@@ -41,6 +56,32 @@ export class Walker {
       // During prepare and brake the integral of speed is bounded by v / 4,
       // including when the castle is still turning or reversing.
       const travel = launch ? Math.abs(this.speed) * 5.9 / 2.15 / 4 : Math.abs(this.flight.velocity) / 4
+      const field=this.airfield
+      if (field) {
+        const {center,post,height,id}=field
+        const gap=distance(this.position,center)
+        if ((this.onIsland || !launch) && distance(this.position,post)<towerGap+travel) {
+          this.warning='离'+field.obstacle+'太近，请移到岛心'
+          return false
+        }
+        if (!launch && gap + travel <= landingRadius && this.position.y >= height + 3.9) {
+          // Change the reference surface, keeping absolute height and wing pose.
+          this.terrain=id ? ()=>height : deckFloor
+          this.flight.height=this.position.y-height
+          this.platform=id
+          this.onIsland=true
+          this.flight.toggle()
+          return true
+        }
+        if(this.onIsland && launch){
+          this.flight.toggle()
+          return true
+        }
+        if(!this.onIsland && gap < rim+travel) {
+          this.warning = launch ? '请走出岛影再起飞' : '请移到岛心上方悬停后降落'
+          return false
+        }
+      }
       if (!launch && shore(this.position.x, this.position.z) < clearance + travel) {
         this.warning = '请到岸边降落'
         return false
@@ -116,7 +157,7 @@ export class Walker {
     const f = this.flight
     let drive = this.throttle || +this.moving
     const { x, z } = this.position
-    if (this.exploring && f.stage === 'ground' && drive) {
+    if (this.exploring && !this.onIsland && f.stage === 'ground' && drive) {
       const sign = Math.sign(drive)
       const margin = shore(x, z) - clearance
       const ahead = shore(x + sign * cos(this.heading), z - sign * sin(this.heading))
@@ -131,8 +172,42 @@ export class Walker {
       this.phase = Math.min(Math.floor(this.phase) + 0.9999, this.phase + dt * 0.5)
       this.turn = damp(this.turn, f.stage === 'fly' ? steer : 0, 4, dt)
       this.heading += dt * this.turn * 0.88
-      const dx = cos(this.heading) * f.velocity * dt, dz = -sin(this.heading) * f.velocity * dt
-      if (this.exploring && (f.stage === 'fly' || f.stage === 'takeoff')) {
+      let dx = cos(this.heading) * f.velocity * dt, dz = -sin(this.heading) * f.velocity * dt
+      const field = this.airfield
+      if(field && f.stage==='fly') {
+        const {center,post,height}=field
+        if(this.onIsland) {
+          this.terrain=ground
+          this.onIsland=false
+          this.platform=undefined
+          f.height+=height-ground(x,z)
+        }
+        // Keep wing tips clear of the main structure on each island.
+        const column = distance(this.position,post)
+        if(column<towerGap+2 && distance({x:x+dx,z:z+dz},post)<towerGap) {
+          const nx=(x-post.x)/column, nz=(z-post.z)/column
+          const inward=Math.min(0,dx*nx+dz*nz)
+          dx-=inward*nx
+          dz-=inward*nz
+          if(Math.abs(inward)>.1*dt) {
+            this.moving=false
+            this.warning=field.obstacle+'在前方 · 请转向绕行'
+          }
+        }
+        const gap=distance(this.position,center)
+        if(gap<71) {
+          // A bounded updraft lifts the castle clear of the rock even at full
+          // throttle. Keep it outside the lip while it is still climbing.
+          const floor=ground(x,z)
+          const lift=Math.min(64,height+10-floor)
+          if(f.height<lift) {
+            f.height=Math.min(lift,Math.max(f.height,priorHeight+dt*15))
+            f.climb=Math.max(f.climb,0)
+            if(gap-Math.hypot(dx,dz)<rim && f.height+floor<height+5) dx=dz=0
+          }
+        }
+      }
+      if (this.exploring && !this.onIsland && (f.stage === 'fly' || f.stage === 'takeoff')) {
         const move = constrain(this.position, dx, dz, dt, priorHeight)
         this.pauseCruise(move.blocked)
         this.position.x = move.x
@@ -166,15 +241,20 @@ export class Walker {
     this.heading += u * this.turn * yawPerStride
     const dist = u * stride * this.speed
     let dx = cos(this.heading) * dist, dz = -sin(this.heading) * dist
-    if (this.exploring) {
+    if (this.exploring && !this.onIsland) {
       const move = constrain(this.position, dx, dz, dt)
       this.pauseCruise(move.blocked)
       dx = move.dx
       dz = move.dz
       this.speed = Math.sign(this.speed) * Math.hypot(dx, dz) / (u * stride)
     }
+    if (this.onIsland && distance({x:x+dx,z:z+dz},this.platform?havens[this.platform]:island)>landingRadius && Math.hypot(dx,dz)>0) {
+      this.warning='已到岛边 · 起飞即可离岛'
+      this.moving=false
+      this.speed=dx=dz=0
+    }
     const nx = x + dx, nz = z + dz
-    if (!this.exploring || shore(nx, nz) >= clearance || shore(nx, nz) > shore(x, z)) {
+    if (this.onIsland || !this.exploring || shore(nx, nz) >= clearance || shore(nx, nz) > shore(x, z)) {
       this.position.x = nx
       this.position.z = nz
     } else this.speed = 0

@@ -33,6 +33,10 @@
           <button id="map-button" aria-label="世界地图" title="世界地图 M">
             <canvas id="mini"></canvas><b>N</b>
           </button>
+          <button id="home-open" aria-label="移动家园" title="移动家园 U">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 11L12 3 22 11M5 9v12h14V9M12 21v-5M12 17Q6 16 8 12Q12 12 12 17Q12 11 17 11Q17 16 12 17"/></svg>
+            <span>家园</span>
+          </button>
           <button id="fold" aria-label="收起小地图">−</button>
         </div>
         <div id="guidance">
@@ -40,12 +44,23 @@
           <div id="course" hidden></div>
           <div id="bells" hidden></div>
           <div id="condition" hidden></div>
+          <button id="sky-button" title="天空图鉴 N">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21 17 7M6 18Q2 3 21 3Q21 20 6 18M9 15h7M12 12V7"/></svg>
+            <span id="sky-hint">天空图鉴</span>
+          </button>
           <button id="ridge-view" title="切换风景机位 J" hidden></button>
           <small id="volatile" hidden>本次旅行仅在当前页面保留</small>
         </div>
         <div id="discovery" role="status" hidden>
           <span id="announcement"></span><button id="receipt" hidden></button>
         </div>
+        <div id="sky-duet" hidden>
+          <span id="sky-score" aria-live="polite"></span>
+          <button id="sky-low">低音 <kbd>Z</kbd></button>
+          <button id="sky-high">高音 <kbd>X</kbd></button>
+        </div>
+        <div id="cloud-keys" hidden><span id="cloud-code"></span></div>
+        <div id="cloud-meter" hidden aria-label="灯盏到达金色区域时放飞"><i id="cloud-light"></i></div>
         <button id="unlock" aria-label="开启" hidden><span id="action-label">开启</span> <kbd>B</kbd></button>
       </div>
       <aside>
@@ -178,7 +193,12 @@
         <dd>M</dd>
         <dt>湖景 · 码头 · 白石岬 · 合影</dt>
         <dd>L</dd>
-        <dt>开启木箱 · 灯塔发信</dt>
+        <dt>移动家园（探索中）</dt><dd>U</dd>
+        <dt>云端秘境 · 遗物归位</dt><dd>I · 1 / 2 / 3</dd>
+        <dt>天空图鉴（探索中）</dt>
+        <dd>N</dd>
+        <dt>回应笛声 · 低音 / 高音</dt><dd>Z / X</dd>
+        <dt>开箱 · 发信 · 鸣笛 · 敲钟</dt>
         <dd>B</dd>
         <dt>声音 · 全屏 · 隐藏界面</dt>
         <dd>V / F / H</dd>
@@ -187,6 +207,10 @@
       <p>自由探索时，按住鼠标左键往想看的方向拖，右键拖动可微调。用 WASD 或方向键移动，Q / E 下降或上升，按住 Shift 加速。触屏拖动环顾，双指捏合控制远近。</p>
       <p>探索中按 L 依次查看花湖远眺、蓝顶码头、白石岬和湖畔合影。也可从视角菜单选择「湖畔合影」，跟拍哈尔、苏菲和马鲁克沿半湖花径散步。三人分开时镜头会自动拉远。拖动、缩放或移动镜头即可自由取景，重选机位恢复跟拍。观景会暂停巡航，按 R 或点罗盘返回城堡。</p>
       <p>按 T 或选「自动巡航」，沿一日环游路线连续观景，约 13 分钟一圈。P 或空格暂停，M 看路线，点编号或站名跳转，C 切换镜头，K 拍照，H 隐藏控制栏，T 或 Esc 回到原处。巡航会记住上次的位置，独立于探索进度。</p>
+      <p>探索时按 U 或点小地图旁的「家园」。拖动旋转城堡，滚轮或双指缩放，点下方机位查看细节。在「装饰」中搭配树木、挂饰和云岛纪念品。「花园」可以播种、浇水和压花。「栖息」可以邀请已结伴的生物入住。保存后继续驾驶，或选「保存并拍照」。按 Esc 放弃本次调整。</p>
+      <p>探索中按 I 或从世界地图选「云端秘境」，先去风帆港。依航图提示寻找冰羽和浮灯，飞过发光的航标。移到岛心悬停降落后可以步行、转向或按 B 操作机关。按 J 切换全岛取景。星盘上按 1 / 2 / 3 或点遗物，按图案从左至右复原星盘。</p>
+      <p>寻找回音屿时，按 N 翻到第二组，给风铃雀指路。靠近停稳后按 B 鸣笛，照着音符按 Z、X 或轻触低音、高音。回应后按羽毛提示行动。跟风铃雀向西飞过金色风环，在岛心上方按空格降落，停步敲钟。下过雨再转晴，岛上会出现虹羽龙。</p>
+      <p>探索时按 N 或点羽毛打开天空图鉴，选择生物后点「指路」。草坡停步遇见云朵羊，低飞穿过湖心结识玻璃飞鱼。星夜在萤火林口停步，清晨在牧场山脊上空悬停，按 B 或点提示与它们互动。图鉴里可以召回伙伴，也可以贴上最近拍的照片。</p>
       <p>收下各区邮票后，按 M 翻阅旅行邮册。点地图上的时段图标也能查看重访线索。切换到对应时段，停步、悬停或打开夜间木箱，就能收录明信片。四张集齐后，邮册会盖上「四时留影」纪念章。</p>
       <p>探索中按 M 选择「牧场指路」。从风车村西侧沿土路向北，经过羊群再上山脊。落地收集两处足迹，在羊群旁或山脊上按 J 切换机位，仍可驾驶。再按 J 回到跟随。</p>
       <p>在地图选「雪山指路」，从牧场山脊向北，沿红白雪标前进。在雪松驿站、冰镜湖和风铃峰落地，按 J 切换机位。集齐三处足迹后，可在地图选「东坡返程」。</p>
@@ -210,8 +234,37 @@
           <button id="map-tab">世界地图</button>
           <button id="album-tab">旅行邮册</button>
           <button id="letters-tab">远方来信</button>
+          <button id="sky-tab">天空图鉴</button>
+          <button id="cloud-tab">云端秘境</button>
         </div>
         <div id="counts"></div>
+        <section id="cloud-page" hidden>
+          <div id="cloud-atlas" role="group" aria-label="云端航线"></div>
+          <div id="cloud-story">
+            <span id="cloud-stage"></span><h2 id="cloud-title"></h2>
+            <p id="cloud-clue"></p><div id="cloud-seals"></div>
+            <button id="cloud-go" class="gold"></button>
+          </div>
+        </section>
+        <div id="guide" hidden>
+          <div id="sky-volumes">
+            <button id="sky-prev" aria-label="上一组生物">‹</button>
+            <div id="sky-tabs" role="group" aria-label="生物种类"></div>
+            <button id="sky-next" aria-label="下一组生物">›</button>
+          </div>
+          <div id="sky-plate">
+            <div id="sky-art"></div><img id="sky-photo" alt="我的旅途照片" hidden/>
+            <span id="sky-first"></span> <button id="sky-flip" hidden></button>
+          </div>
+          <div id="sky-story">
+            <div id="sky-heading"><h2 id="sky-title"></h2><span id="sky-status"></span></div>
+            <div id="sky-facts"></div>
+            <p id="sky-note"></p><p id="sky-task"></p>
+            <div id="sky-actions">
+              <button id="sky-go"></button><button id="sky-island"></button><button id="sky-toggle"></button><button id="sky-paste"></button>
+            </div>
+          </div>
+        </div>
         <div id="chart">
           <div id="trips" role="group" aria-label="选择旅行路线">
             <button id="pasture-route" title="标记山脊牧场路线"></button>
@@ -299,6 +352,31 @@
         <small id="cruise-memory"></small>
         <button id="cruise-begin" data-jump="-1">从头出发</button>
         <button id="cruise-resume" autofocus>返回巡航</button>
+      </div>
+    </dialog>
+    <dialog id="homestead" aria-labelledby="home-title">
+      <div id="home-stage" aria-label="旋转、缩放查看家园">
+        <div id="home-view-top">
+          <button id="home-reset" title="重置镜头 R" aria-label="重置镜头"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg></button>
+          <button id="home-clean" title="隐藏或恢复面板 H" aria-label="隐藏面板"><svg viewBox="0 0 24 24"><path d="M2 12Q12-2 22 12 12 26 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <div id="home-view-bottom">
+          <div id="home-angles" role="group" aria-label="取景位置"></div>
+          <div id="home-zoom"><button id="home-out" aria-label="拉远">−</button><button id="home-in" aria-label="拉近">＋</button></div>
+        </div>
+      </div>
+      <div id="home-sheet">
+        <div id="home-heading">
+          <svg viewBox="0 0 48 48"><path d="M6 23L24 8 42 23M10 20v20h28V20M24 40V27M24 35Q11 33 15 23Q24 23 24 35Q24 22 34 21Q34 33 24 35M25 8Q28 0 37 3Q35 9 25 8Z"/></svg>
+          <div><h2 id="home-title">移动家园</h2><small id="home-summary"></small></div>
+          <button id="home-cancel" title="放弃调整 Esc" aria-label="放弃本次调整">×</button>
+        </div>
+        <div id="home-tabs"><button>装饰</button><button>花园</button><button>栖息</button></div>
+        <div id="home-contents"></div>
+        <div id="home-footer">
+          <div id="home-tip" role="status"></div>
+          <div><button id="home-camera" title="保存并拍照 K">保存并拍照</button><button id="home-save">保存家园</button></div>
+        </div>
       </div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

@@ -1,0 +1,89 @@
+#cloud-page {
+  background:linear-gradient(155deg,#234e66,#11253e 80%);
+  border:1px solid #f2d39570;border-radius:13px;overflow:hidden;
+  display:grid;grid-template-columns:56% 1fr;align-items:center;
+}
+#cloud-atlas {
+  padding:12px 6px;display:grid;grid-template-columns:1fr 1fr;
+  background:radial-gradient(circle,#ffe8ae88 1px,transparent 1.3px) 5px 9px / 51px 63px,
+  radial-gradient(circle,#98efed55 .7px,transparent 1px) 0 0 / 23px 27px,linear-gradient(#39889250,#20244f94);
+}
+#book #cloud-atlas button {flex-direction:column;gap:2px;border-radius:10px;border:1px solid transparent;padding:8px;font:bold 16px var(--font);letter-spacing:.08em;}
+#cloud-atlas svg{display:block;fill:none;stroke:none;width:90%;height:clamp(86px,18vh,148px)}
+#book #cloud-atlas button:hover,#book #cloud-atlas [aria-pressed=true] {background:#ffe8ab14;border-color:#ffdc93;color:var(--gold)}
+#cloud-atlas .lost svg{opacity:.63;filter:saturate(.15)}
+#cloud-story {text-align:left;padding:15px 20px;}
+#cloud-stage {color:#83dfde;font-size:13px;letter-spacing:.08em}
+#cloud-story h2 {color:var(--gold);font:bold 28px var(--font);letter-spacing:.12em;margin:8px 0;}
+#book #cloud-clue {font:15px/1.7 var(--font);color:#fffaed;margin:10px 0;}
+#cloud-seals {display:grid;grid-template-columns:repeat(2,1fr);gap:6px;color:#c0cace99;margin:16px 0;font:15px var(--font);}
+#cloud-seals .lit {color:var(--gold)}
+#cloud-go {font-size:14px}
+#cloud-keys,#cloud-meter {position:fixed;bottom:calc(4.6vh + 84px);left:50%;translate:-50% 0;background:#122e3af0;border-radius:22px;border:1px solid #ffe0aeaa;display:flex;gap:4px;align-items:center;padding:6px 10px;color:var(--gold)}
+#cloud-keys button {background:#34565e;gap:5px;padding:11px;border-radius:19px;font-size:14px}
+#cloud-code {white-space:nowrap;font:18px Georgia,serif;padding:0 6px;}
+#cloud-meter {bottom:calc(4.6vh + 139px);height:17px;width:174px;padding:0;background:linear-gradient(90deg,#153348dc 69%,#fec568 69%)}
+#cloud-light {position:absolute;width:13px;height:21px;border:2px solid #ffffca;translate:-50% 0;background:#f35d28;border-radius:7px;box-shadow:0 0 9px #ed7444}
+@media(pointer:coarse){#cloud-keys kbd{display:none}}
+@media(max-width:770px){
+  #book .tabs {gap:0;padding-right:35px}
+  #book .tabs button {font-size:clamp(10px,2.95vw,14px);letter-spacing:0;padding-inline:1px}
+  #cloud-keys {flex-wrap:wrap;width:188px;justify-content:center;bottom:150px;}
+  #cloud-code {text-align:center;width:100%}
+  #cloud-keys button {padding:9px;font-size:12px}
+}
+@media(max-width:770px) and (min-height:541px) {
+  #cloud-page{grid-template-columns:1fr}
+  #cloud-atlas {padding:6px}
+  #cloud-atlas svg {height:min(12dvh,99px)}
+  #book #cloud-atlas button{font-size:13px;padding:4px}
+  #cloud-story{text-align:center;padding:10px}
+  #cloud-story h2 {font-size:21px;margin:3px 0}
+  #book #cloud-clue {font-size:13px;margin:5px 0}
+  #cloud-seals {display:flex;justify-content:center;gap:11px;font-size:12px;margin:7px 0}
+  #cloud-meter {bottom:182px;width:125px;left:calc(50% + 23px)}
+  #cloud-keys {bottom:222px;left:calc(50% + 12px)}
+}
+@media(max-height:540px) {
+  #cloud-story {padding:6px 12px}
+  #cloud-page {grid-template-columns:47% 1fr;margin-top:5px;}
+  #cloud-story h2 {font-size:18px;margin:3px 0}
+  #cloud-atlas svg{height:clamp(44px,16dvh,89px)}
+  #book #cloud-atlas button{font-size:12px;padding:3px}
+  #cloud-atlas{padding:4px}
+  #book #cloud-clue {font-size:12px;margin:5px 0}
+  #cloud-seals{margin:6px 0;display:flex;gap:6px;font-size:11px}
+  #book #cloud-go {font-size:12px;padding:7px 11px}
+  #book #counts {font-size:10px;}
+  #cloud-keys {bottom:85px;}
+  #cloud-meter {bottom:135px;}
+}
+@media(max-height:540px) and (max-width:730px){
+  #book #counts {position:static; margin:4px auto}
+  #book .tabs button{font-size:12px}
+}
+#cloud-keys {width:max-content}
+@media(max-width:770px) {
+  #cloud-keys {width:222px;}
+  #cloud-keys button {padding:9px 7px;}
+}
+@media (max-height:699px) and (min-height:541px) and (max-width:770px){
+  #book:has(#cloud-page:not([hidden])) #map-tip {display:none}
+  #book:has(#cloud-page:not([hidden])) #counts {margin:6px auto}
+  #cloud-atlas svg{height:10dvh}
+  #cloud-story{padding:6px}
+  #book #cloud-clue{font-size:12px;margin:3px}
+  #cloud-seals{margin:4px}
+  #book #cloud-go{padding:8px 13px}
+}
+@media(max-height:360px){
+  #book:has(#cloud-page:not([hidden])) #map-tip {display:none}
+}
+@media(max-height:415px){
+  #guidance #region {animation:none}
+}
+
+@media(max-width:370px) and (pointer:coarse) {
+  #cloud-keys {width:184px;left:50%;padding:5px 2px;gap:2px;}
+  #cloud-keys button {font-size:11px;padding:10px 5px;}
+}

@@ -32,12 +32,16 @@
     "check:pasture": "node scripts/pasture-check.mjs",
     "check:lake": "node scripts/lake-check.mjs",
     "check:village": "node --experimental-strip-types scripts/village-plan.mjs && node scripts/village-check.mjs && node --experimental-strip-types scripts/village-drive.mjs",
+    "check:home": "node --experimental-strip-types scripts/home-check.mjs",
+    "check:clouds": "node --experimental-strip-types scripts/clouds-check.mjs",
+    "check:echo": "node --experimental-strip-types scripts/echo-check.mjs",
+    "check:sky": "node --experimental-strip-types scripts/skyfolk-check.mjs",
     "check:touch": "node scripts/touch-check.mjs",
     "check:release": "node --experimental-strip-types scripts/release-check.mjs",
     "check:perf": "node scripts/driving-perf.mjs",
     "check:soak": "node scripts/driving-perf.mjs --soak",
     "check:web": "node scripts/web-check.mjs",
-    "test": "node --experimental-strip-types scripts/walk-test.mjs && node --experimental-strip-types scripts/legs-test.mjs && node --experimental-strip-types scripts/flight-test.mjs && node --experimental-strip-types scripts/journey-test.mjs && node --experimental-strip-types scripts/regions-test.mjs && node --experimental-strip-types scripts/village-test.mjs && node --experimental-strip-types scripts/buildings-test.mjs && node --experimental-strip-types scripts/revisit-test.mjs && node --experimental-strip-types scripts/landmarks-test.mjs && node --experimental-strip-types scripts/range-test.mjs && node --experimental-strip-types scripts/snow-test.mjs && node --experimental-strip-types scripts/east-test.mjs && node --experimental-strip-types scripts/cruise-test.mjs && node --experimental-strip-types scripts/stroll-test.mjs"
+    "test": "node --experimental-strip-types scripts/walk-test.mjs && node --experimental-strip-types scripts/legs-test.mjs && node --experimental-strip-types scripts/flight-test.mjs && node --experimental-strip-types scripts/journey-test.mjs && node --experimental-strip-types scripts/regions-test.mjs && node --experimental-strip-types scripts/village-test.mjs && node --experimental-strip-types scripts/buildings-test.mjs && node --experimental-strip-types scripts/revisit-test.mjs && node --experimental-strip-types scripts/landmarks-test.mjs && node --experimental-strip-types scripts/range-test.mjs && node --experimental-strip-types scripts/snow-test.mjs && node --experimental-strip-types scripts/east-test.mjs && node --experimental-strip-types scripts/cruise-test.mjs && node --experimental-strip-types scripts/stroll-test.mjs && node --experimental-strip-types scripts/skyfolk-test.mjs && node --experimental-strip-types scripts/clouds-test.mjs && node --experimental-strip-types scripts/home-test.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

@@ -1,3 +1,8 @@
+import { deckFloor, island, gate, islandTarget, routePoint } from './skyfolk/islet'
+import { isSinger, songs } from './skyfolk/songs'
+import type { Atmos } from './sky'
+import { habitat, species, type Kind } from './skyfolk/encounters'
+import { fieldGuide } from './skyfolk/guide'
 import { pastureRoute } from './pasture/directions'
 import { backToLake, books, destination, districtOf, districts, easternZone, nextVisit, places, touring, wayBack, type District } from './east/trails'
 import { illustration } from './east/letters'
@@ -12,6 +17,8 @@ import { hourIcon, postcard } from './postcards'
 import { bellRange, cards, hours, range, vicinity, watchSeconds } from './revisit'
 import type { Soundscape } from './sound'
 import './travel.css'
+import { cloudUI } from './clouds/chart'
+import { havens,names,routeAt,visible } from './clouds/routes'
 
 const el = (id: string) => document.getElementById(id)!
 const text = (id: string, value: string) => {
@@ -19,7 +26,7 @@ const text = (id: string, value: string) => {
 }
 const temporary = '本次旅行仅在当前页面保留'
 
-export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => void, view: (i: number) => void) {
+export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => void, view: (i: number) => void, env: Atmos) {
   const w = d.walker
   const keyHint = matchMedia('(pointer:coarse)').matches ? '' : ' · J'
   const book = el('book') as HTMLDialogElement
@@ -128,6 +135,10 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     el('discovery').hidden = true
     el('pages').hidden = !pages
     el('welcome').hidden = pages
+    el('cloud-page').hidden = true
+    el('cloud-tab').setAttribute('aria-pressed','false')
+    el('guide').hidden = true
+    el('sky-tab').setAttribute('aria-pressed', 'false')
     el('letters').hidden = true
     el('letters-tab').setAttribute('aria-pressed', 'false')
     if (!book.open) book.showModal()
@@ -153,7 +164,12 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     if (!j.start(reset)) return welcome(true)
     close()
     const { x, z, heading } = j.data.safe
-    w.reset(x, z, heading, fresh, true)
+    const platform = j.data.safe.island === true ? undefined : j.data.safe.island
+    w.reset(x, z, heading, fresh, true, platform ? () => havens[platform].y : j.data.safe.island ? deckFloor : undefined)
+    w.platform = platform
+    w.clouds = j.data.clouds
+    w.islandOpen = j.data.sky.route >= 2
+    w.onIsland = !!j.data.safe.island
     selected = j.data.cards.at(-1) ?? j.data.opened.at(-1) ?? 'prairie'
     view(4)
     d.blend = 0
@@ -163,14 +179,14 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     d.az = -Math.PI / 2 - (d.cam.aspect < 0.9 ? -0.12 : 0.09)
     chime = region = 0
     entry()
-    if (fresh) announce('向东去风车村 · 打开地图选择路线', 4)
+    if (fresh) announce('打开地图 · 选择云端秘境', 4)
     else if (j.adjusted) announce('落脚点已调整到附近空地', 4)
     else announce('继续旅行 · 按 W 或推摇杆启程')
   }
   function welcome(confirm = false) {
     show(false)
     const warn = j.damaged ? '旅行记录损坏或版本不兼容。重新开始将覆盖原记录，关闭可保留原记录。' :
-      '确定清空进度并重新出发？已有邮票、明信片、地图和目的地都将清除。'
+      '确定清空进度并重新出发？家园、图鉴、照片、邮票、明信片、地图和目的地都将清除。'
     text('welcome-text', confirm ? warn : j.exists ? '从上次安全落脚的位置继续，已收集的邮票保留在旅行邮册里。' :
       '从风车草原出发，寻找村口风铃下的木箱，收集第一枚旅行邮票。')
     text('depart', confirm ? '确认重新开始' : j.exists ? '继续探索' : '开始探索')
@@ -186,6 +202,25 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     view(0)
     d.blend = 0
   }
+  const fillGuide = fieldGuide(j, id => {
+    j.mark(id==='island' ? (j.data.sky.route ? routePoint(j.data.sky.route) : species.pip) : species[id])
+    if (id==='island' && j.data.sky.route===1 && !j.data.sky.flying.includes('pip')) {
+      j.recall('pip')
+    }
+    if (d.mode === 3 || d.ridge) view(4)
+    close()
+  })
+  function guide(id?: Kind) {
+    show(true)
+    el('souvenir').hidden = el('album').hidden = el('chart').hidden = true
+    el('guide').hidden = false
+    for (const tab of ['album-tab', 'map-tab']) el(tab).setAttribute('aria-pressed', 'false')
+    el('sky-tab').setAttribute('aria-pressed', 'true')
+    fillGuide(id)
+    text('map-tip', j.temporary ? temporary : '按 B 鸣笛 · Z 低音 / X 高音 · 跟随风铃雀寻找回音屿')
+  }
+  el('sky-button').onclick = () => j.clouds.hint && d.mode!==3 ? air.open() : guide(j.sky.near)
+  el('sky-tab').onclick = () => guide()
   function showLetter(id: District) {
     show(true)
     letter = id
@@ -303,13 +338,47 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     info()
     text('map-tip', '已发现全部地标，集齐四枚邮票')
   }
+  function whistle(note:string, delay=0) {
+    const hz=note==='高' ? 784 : 523
+    sound.tone(hz*.89,hz,.2,.55,'sine',delay)
+    sound.tone(hz*2,hz*2,.05,.48,'sine',delay+.035)
+  }
+  function answer(note:'高'|'低') {
+    if(!j.active || d.mode===3 || el('hud').hidden) return
+    const result=j.sky.echo(note)
+    if(!result) return
+    whistle(note)
+    if(result==='retry') announce('再听一次 · 从头回应',1.4)
+    if(result==='match') announce('它听懂了你的笛声',1.6)
+    if(result==='retry' && isSinger(j.sky.near)) [...songs[j.sky.near].tune].forEach((n,i)=>whistle(n,.45+i*.36))
+  }
+  el('sky-low').onclick=()=>answer('低')
+  el('sky-high').onclick=()=>answer('高')
+  const air = cloudUI(j,d,sound,()=>show(true),close,()=>{ if(d.mode===3||d.ridge)view(4) },announce)
   function open() {
+    if(w.platform && d.mode!==3) return air.act()
     if (j.canSignal(w)) {
       if (j.flash(w)) {
         sound.tone(698, 698, .13, .65)
         sound.tone(930, 929, .12, .74, 'sine', .54)
         announce('灯塔发出灯号 · 留意海上的白帆', 2.4)
       }
+      return
+    }
+    if (!j.canOpen(w) && d.mode !== 3) {
+      const call = j.sky.call(w, j.revisit.hour)
+      if (call === 'bell') {
+        j.data.sky.route=3
+        j.save()
+        announce('回音屿 · 古钟苏醒',3)
+        for(const [i,hz] of [196,294,392,587,784].entries()) sound.tone(hz,hz,.18,4,'sine',i*.31)
+      } else if (isSinger(call)) {
+        Array.from(songs[call].tune).forEach((n,i)=>whistle(n,i*.36))
+      } else if (call === 'whale') {
+        view(4)
+        sound.tone(143, 57, .28, 4.6)
+        sound.tone(213, 109, .13, 5, 'sine', 1.3)
+      } else if (call === 'luna') sound.tone(740, 988, .15, 1.5)
       return
     }
     if (!j.open(w)) return
@@ -355,6 +424,17 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
   return {
     get paused() { return book.open },
     key(e: KeyboardEvent) {
+      if (e.code === 'KeyI' && j.active) {
+        if(!e.repeat)book.open && !el('cloud-page').hidden ? close() : air.open()
+        return true
+      }
+      if (e.code === 'KeyN' && j.active) {
+        if (!e.repeat) {
+          if (book.open && !el('guide').hidden) close()
+          else guide(j.sky.near)
+        }
+        return true
+      }
       if (e.code === 'KeyM') {
         if (!e.repeat) {
           if (book.open) close()
@@ -367,6 +447,14 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
         if (e.code === 'Space') e.preventDefault()
         return true
       }
+      if(j.active && j.clouds.puzzle && d.mode!==3 && /^Digit[123]$/.test(e.code)){
+        if(!e.repeat) air.insert(Number(e.code.at(-1))-1)
+        return true
+      }
+      if (j.active && j.sky.listening && (e.code === 'KeyZ'||e.code === 'KeyX')) {
+        if (!e.repeat) answer(e.code==='KeyZ'?'低':'高')
+        return true
+      }
       if (e.code === 'KeyJ' && j.active) {
         if (!e.repeat && (d.canFrameRidge || d.ridge)) el('ridge-view').click()
         else if (!e.repeat) announce('请先到路线取景点 · 地图可指路')
@@ -377,7 +465,35 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
     },
     update(dt: number) {
       if (!j.active) return
-      const events = j.update(w, dt)
+      w.clouds = j.data.clouds
+      const events = j.update(w, dt,env.weather)
+      air.update(dt)
+      const sky = j.sky
+      const encounter = d.mode === 3 ? undefined : sky.step(w, j.revisit.hour, dt, j.data.sky,env.weather)
+      if (encounter) {
+        j.save()
+        if (encounter === 'gate') {
+          if(!j.data.target || islandTarget(j.data.target)) j.mark(island)
+          events.push('云层散开了 · 回音屿就在西边')
+          whistle('低')
+          whistle('高',.3)
+        } else if (encounter !== 'seen') {
+          if (encounter==='pip' && (!j.data.target || habitat(j.data.target)==='pip')) {
+            j.mark(gate)
+            events.push('向西飞过金环')
+          }
+          events.push(species[encounter].name + (encounter === 'whale' ? ' · 鲸歌已记入图鉴' : '加入了旅程'))
+          const note = isSinger(encounter) ? 523 : { wool: 440, fin: 587, luna: 784, whale: 146 }[encounter]
+          for (const [i, scale] of [1, 1.5, 2].entries()) sound.tone(note * scale, note * scale, .12, 1.7, 'sine', .17 * i)
+        }
+      }
+      el('sky-duet').hidden = !sky.listening || d.mode===3
+      if(sky.listening && isSinger(sky.near)) {
+        const tune=songs[sky.near].tune
+        text('sky-score',[...tune].map((n,i)=> (i<sky.reply.length?'✓':i===sky.reply.length?'›':'')+n).join('  '))
+      }
+      const skyTip = d.mode === 3 ? '' : j.clouds.hint || sky.hint
+      text('sky-hint', skyTip || '天空图鉴 · ' + Object.keys(j.data.sky.met).length + '/12')
       deliver()
       if (j.celebration && !el('hud').hidden) celebrate()
       const arrival = regionIds.find((id) => events.includes(id))
@@ -412,12 +528,17 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
             returning(target) ? '溪源' : isCrestTarget(target) ? '山脊' : '羊群'
           const land = w.flight.airborne && !returning(target) && !backToLake(target) && distance(w.position, target) < 14
           text('course', name + ' · ' + (land ? site === 'crimson' ? '从桥头步行上桥' : '请在空地降落' : bearing(point)))
-        } else text('course', (back ? '返回' + back.name : '目的地') + ' · ' + bearing(target))
+        } else {
+          const animal = habitat(target)
+          const cloud=routeAt(target)
+          const route=cloud ? (visible(j.data.clouds,cloud)?havens[cloud].name:names[cloud]) : islandTarget(target) ? target.x===gate.x ? '风环 · 10 米以上' : '回音屿' : ''
+          text('course', (back ? '返回' + back.name : route || (animal ? species[animal].place : '目的地')) + ' · ' + bearing(target))
+        }
       }
       const frame = d.canFrameRidge
       el('ridge-view').hidden = !frame && !d.ridge
       if (frame || d.ridge) text('ridge-view', (d.ridge ? '回到跟随' : frame === 'flock' ? '羊群近景' :
-        frame === 'crest' || !frame ? '山脊远眺' :
+        frame === 'isle' ? w.airfield!.name+'全景' : frame === 'crest' || !frame ? '山脊远眺' :
         (frame in places ? places[frame as keyof typeof places].name :
           stations[frame as keyof typeof stations].name) + '取景') + keyHint)
       const nearby = j.nearby(w)
@@ -425,10 +546,11 @@ export function travel(j: Journey, d: Director, sound: Soundscape, clear: () => 
       el('condition').hidden = !moment || !!nearby
       if (moment && !nearby) text('condition', condition(moment))
       const beacon = j.canSignal(w)
-      const action = beacon ? '发送灯号' : '开启'
+      const call = d.mode !== 3 && (w.platform ? j.clouds.action : sky.action)
+      const action = beacon ? '发送灯号' : j.canOpen(w) ? '开启' : call || '开启'
       text('action-label', action)
       if (el('unlock').ariaLabel !== action) el('unlock').ariaLabel = action
-      el('unlock').hidden = beacon ? j.signal > 0 : !j.canOpen(w)
+      el('unlock').hidden = beacon ? j.signal > 0 : !call && !j.canOpen(w)
       el('bells').hidden = !nearby
       el('volatile').hidden = !j.temporary
       if (nearby) {

@@ -1,3 +1,5 @@
+import { ids,havens,visible,complete,available,next,routeAt } from './clouds/routes'
+import { gate, island } from './skyfolk/islet'
 import { pastureRoute } from './pasture/directions'
 import { books, destination, districtOf, easternZone, placeIds, places, touring, type Place } from './east/trails'
 import { gardenWeight } from './east/terrain'
@@ -341,6 +343,43 @@ export function atlas(j: Journey, w: Walker, onMark: (p: Point) => void) {
         c.fillText(found ? '✓' : id === 'crest' ? '2' : '1', x, y + 4)
         label(name, x, y + 24)
       }
+    }
+    if (j.data.sky.route) {
+      const step = j.data.sky.route
+      const goal=step===1?gate:island
+      const x=X(goal.x), y=Z(goal.z)
+      c.beginPath()
+      c.arc(x,y,step===1?8:Math.max(9, 32*k),0,tau)
+      c.fillStyle='#22606abb'
+      c.fill()
+      c.strokeStyle='#ffd581'
+      c.lineWidth=2
+      c.stroke()
+      c.fillStyle='#fff5bf'
+      c.textAlign='center'
+      c.font='bold 16px serif'
+      c.fillText(step===3?'✦':'◎',x,y+5)
+      if(!small)label(step===1?'风环':'回音屿',x,y+25)
+    }
+    const log=j.data.clouds
+    for(const id of ids){
+      if(!available(log,id))continue
+      const known=visible(log,id)
+      if(!known && routeAt(j.data.target)!==id)continue
+      const h=havens[id],goal=next(log,id)
+      const x=X(goal.x),y=Z(goal.z)
+      c.beginPath()
+      c.arc(x,y,known?Math.max(10,30*k):8,0,tau)
+      c.fillStyle=complete(log,id)?'#8b6841e6':'#203858dc'
+      c.fill()
+      c.strokeStyle=h.colour
+      c.lineWidth=1.6
+      c.stroke()
+      c.fillStyle=h.colour
+      c.textAlign='center'
+      c.font='bold 16px serif'
+      c.fillText(known?h.icon:'◇',x,y+5)
+      if(!small)label(known?h.name:'航标',x,y+24)
     }
     const current = j.data.target
     const target = !inside(w.position) ? wayHome(w.position) :

@@ -1,3 +1,6 @@
+import {homeRig} from './home/decor'
+import {homeEditor} from './home/editor'
+import { skyfolk } from './skyfolk/scene'
 import { cruisePlayer } from './cruise/player'
 import { coastX } from './east/terrain'
 import { eastCountry } from './east'
@@ -55,9 +58,11 @@ async function main() {
   const { hull } = body
   scene.add(hull)
   const journey = new Journey()
+  const residence=homeRig(hull)
   const fx = effects(scene, hull, env),
     sound = new Soundscape(),
     director = new Director(cam, walker, renderer.domElement, hull)
+  const animals = skyfolk(scene, hull, journey, director)
   const cruise = cruisePlayer(env, sound, journey, () => hud.clearInput())
   const { scenery } = cruise
   const farms = hamlets(scene, scenery, buildings)
@@ -71,7 +76,20 @@ async function main() {
     land = meadow(scene, env, range.art)
   const hud = interfaceUI(director, env, sound, journey, () => { void pasture.enter() }, cruise.enter)
   const pasture = pasturePlayer(renderer, scene, sound, hud.clearInput, body, animate, fx.onHull, cloud)
-  const photo = photography(renderer, scene, director, pasture, env, sound, hud.clearInput, preparePhoto, cruise)
+  const photo = photography(renderer, scene, director, pasture, env, sound, hud.clearInput, preparePhoto, cruise, image => {
+    const thumb = document.createElement('canvas')
+    const scale = Math.min(1, 400 / Math.max(image.width, image.height))
+    thumb.width = Math.max(1, Math.round(image.width * scale))
+    thumb.height = Math.max(1, Math.round(image.height * scale))
+    const ctx = thumb.getContext('2d')
+    if (!ctx) return
+    ctx.drawImage(image, 0, 0, thumb.width, thumb.height)
+    const jpeg = thumb.toDataURL('image/jpeg', .78)
+    if (jpeg.startsWith('data:image/jpeg;base64,') && jpeg.length < 180000) journey.sky.latest = jpeg
+  })
+  const home = homeEditor(journey,hull,residence,hud.clearInput,(view,target)=>{
+    photo.enter({cam:view,target})
+  })
   if (location.hash === '#pasture' || document.body.dataset.start === 'pasture') await pasture.enter()
   else if (location.hash === '#cruise' || document.body.dataset.start === 'cruise') cruise.enter()
   let watching = false
@@ -104,7 +122,15 @@ async function main() {
       markReady()
       return
     }
+    if (home.active) {
+      const preview=home.preview(document.hidden?0:dt,env.night)
+      preparePhoto(preview)
+      draw(preview)
+      redraw=true
+      return
+    }
     if (pasture.active) {
+      residence.root.visible=false
       pasture.draw(document.hidden ? 0 : dt)
       markReady()
       return
@@ -167,7 +193,11 @@ async function main() {
     }
     walkClearance.value = watching ? 0 : director.followDistance
     const framed = !watching && director.ridge === 'crest'
-    fx.update(step, clock, view, actor.flight)
+    const exploring = !watching && journey.active
+    if(exploring)residence.update(journey.data.home,t,env.night)
+    else residence.root.visible=false
+    const crossing = animals(exploring, step, env.night)
+    fx.update(step, clock, view, actor.flight, exploring && journey.sky.light)
     farms(view.position, clock, env.night + env.sunset * .52, p, step)
     regions(scenery.active, clock, env.night, env.rain, p, view)
     range.update(scenery.active, actor, view, clock, step, env)
@@ -176,7 +206,7 @@ async function main() {
     const surf = scenery.active && p.x > 342 ? 1 - T.MathUtils.smoothstep(Math.abs(coastX(p.z) - p.x), 16, 96) : 0
     if (step > 0) sound.update(clock, env.rain, actor.flight, surf)
     land(view.position, clock, p, actor.feet, actor.flight, scenery.active, framed)
-    light(changed || clock < .09 ? 5 : watching ? step * .27 : step, clock, view, p)
+    light(changed || clock < .09 ? 5 : watching ? step * .27 : step, clock, view, p, !watching && director.ridge === 'isle' ? .8 : crossing)
     body.update(view, env, ratio, step)
     if (!watching && director.ridge) body.closeView(env.rain)
     draw(view)

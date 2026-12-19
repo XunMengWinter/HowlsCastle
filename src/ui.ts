@@ -283,7 +283,7 @@ export function interfaceUI(d: Director, e: Atmos, sound: Soundscape, journey: J
     d.cancelDrag()
     $('toast').hidden = true
   }
-  const trip = travel(journey, d, sound, clearInput, view)
+  const trip = travel(journey, d, sound, clearInput, view, e)
   window.onkeydown = (ev) => {
     if (help.open || ev.metaKey || ev.ctrlKey || ev.altKey) return
     if (trip.key(ev)) return

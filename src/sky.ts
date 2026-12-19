@@ -216,7 +216,7 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
   ]
   const c = (i: number) => new T.Color(palettes[env.time][i])
   const snowDay = new T.Color(0xd2e2f0), snowNight = new T.Color(0x304364)
-  return (dt: number, t: number, cam: T.Camera, p: T.Vector3) => {
+  return (dt: number, t: number, cam: T.Camera, p: T.Vector3, crossing = 0) => {
     const k = 1 - Math.exp(-dt * 2)
     env.night = damp(env.night, +(env.time === 3), 2, dt)
     env.sunset = damp(env.sunset, +(env.time === 2), 2, dt)
@@ -262,7 +262,11 @@ export function sky(scene: T.Scene, map: T.Texture, alpine: T.Texture, env: Atmo
     // the castle as the driving camera. Keep its silhouette legible in fog.
     const acrossBay = coast * T.MathUtils.smoothstep(cam.position.distanceTo(p), 49, 93)
     const exposure = longLens ? .5 : 1 - .78 * acrossBay
-    fog.density = lerp(fog.density, pal[6] + .003 * u.lake.value - .0037 * highlands + exposure * weather, k)
+    const haze = pal[6] + .003 * u.lake.value - .0037 * highlands + exposure * weather
+    // A whale spans more than a hundred metres. Thin the foreground veil
+    // through the pullback, including the longer portrait camera distance.
+    const clear = (.00235 + .08 * weather) * Math.min(1, 83 / Math.max(1,cam.position.distanceTo(p)))
+    fog.density = lerp(fog.density, lerp(haze, clear, crossing), k)
     peaks.visible = u.lake.value < 1 && coast < 1
     ridges.forEach((mat, i) => {
       mat.color.setScalar(0.65 - 0.22 * night)

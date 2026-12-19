@@ -1,3 +1,7 @@
+import { emptyHome, grow, validHome, type Home } from './home/state.ts'
+import { CloudJourney, freshClouds, havens, ids, routeAt, validClouds, visible, type Haven } from './clouds/routes.ts'
+import { island, islandTarget, landingRadius } from './skyfolk/islet.ts'
+import { Encounters, skyRecord, validSky } from './skyfolk/encounters.ts'
 import { books, destination, districts, districtOf, nextVisit, places, placeIds, visitAt, type District, type Place } from './east/trails.ts'
 import { atCrest, atFarm, crest, footprints, isCrestTarget, isFarmTarget, isPastureTarget,
   type Footprint } from './pasture/range.ts'
@@ -12,8 +16,8 @@ export const slot = 'howls-castle.journey'
 
 function blank() {
   return {
-    version: 3, cards: [] as Region[], world: 'four-regions-3', seed: 789,
-    safe: { x: 0, z: 0, heading: 0 },
+    home:emptyHome(), clouds:freshClouds(), sky: skyRecord(), version: 3, cards: [] as Region[], world: 'four-regions-3', seed: 789,
+    safe: { x: 0, z: 0, heading: 0 } as Point & {heading:number,island?:true | Haven},
     pasture: [] as Footprint[],
     snow: [] as Station[], north: false,
     eastern: [] as Place[], trips: [] as District[],
@@ -45,6 +49,14 @@ function restore(raw: string): RecordData {
     throw new Error('不兼容的旅行记录')
   }
   if (!data.safe) data.safe = ref.safe
+  if(data.clouds===undefined)data.clouds=freshClouds()
+  if(!validClouds(data.clouds))throw Error('云端航图损坏')
+  if(data.safe.island!==undefined && data.safe.island!==true) {
+    const id=data.safe.island as Haven
+    if(!ids.includes(id)||!visible(data.clouds,id)||distance(data.safe,havens[id])>landingRadius+.001)
+      throw Error('云端落脚点损坏')
+  }
+  if(legacy && data.safe.island!==undefined) throw Error('旧记录损坏')
   if (legacy) {
     if (!['prairie', 'village', 'windChime'].every((k) => typeof data[k] === 'boolean')) throw Error('旧记录损坏')
     if (data.prairie) ref.visited.push('prairie')
@@ -78,6 +90,16 @@ function restore(raw: string): RecordData {
     data.eastern = []
     data.trips = []
   }
+  if (data.sky === undefined) data.sky = skyRecord()
+  if (data.sky && typeof data.sky === 'object') {
+    if(data.sky.route===undefined) data.sky.route=0
+    if(data.sky.trust===undefined) data.sky.trust={}
+  }
+  if (data.safe.island === true && (data.sky?.route<2 ||
+      distance(data.safe,island)>landingRadius+.001)) throw Error('岛上位置损坏')
+  if (!validSky(data.sky)) throw Error('天空图鉴损坏')
+  if (data.home === undefined) data.home=emptyHome()
+  if (!validHome(data.home,data.sky,data.clouds)) throw Error('家园记录损坏')
   if (!validIds(data.eastern, placeIds) || !validIds(data.trips, districts)) throw Error('东部旅行记录损坏')
   if (typeof data.north !== 'boolean' || !validIds(data.snow, stationIds)) throw Error('雪山足迹损坏')
   // The two optional pasture stops never count towards the original eight sites.
@@ -97,6 +119,8 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>
 export type SceneProgress = Pick<Journey, 'active' | 'nightBox' | 'signal' | 'data' | 'revisit'> & { readonly cruising?: boolean }
 
 export class Journey {
+  clouds = new CloudJourney()
+  sky = new Encounters()
   data = blank()
   revisit = new Revisit()
   newCard?: Region
@@ -149,9 +173,11 @@ export class Journey {
       this.damaged = this.exists = false
     }
     const safe = this.data.safe
-    const next = relocate(safe)
+    const next = safe.island ? safe : relocate(safe)
     this.adjusted = next !== safe
     if (this.adjusted) this.data.safe = { ...next, heading: safe.heading }
+    this.clouds = new CloudJourney()
+    this.sky = new Encounters()
     this.revisit = new Revisit()
     this.newCard = undefined
     this.newLetter = undefined
@@ -165,6 +191,27 @@ export class Journey {
     this.exists = true
     this.save()
     return true
+  }
+  arrange(home:Home) {
+    if (!this.active) return false
+    const sky=this.data.sky
+    const flying=sky.flying.filter(id=>!home.guests.some(g=>g===id))
+    if(!validHome(home,{...sky,flying},this.data.clouds))return false
+    // Leaving a berth returns the old guest to its roaming flock.
+    for(const old of this.data.home.guests){
+      if(old&&!home.guests.includes(old)&&!flying.includes(old))flying.push(old)
+    }
+    sky.flying=flying
+    this.data.home=home
+    this.save()
+    return true
+  }
+  recall(id: (typeof this.data.sky.flying)[number]){
+    if (!this.active || id === 'whale' || !this.data.sky.bonded.includes(id)) return
+    const slot=this.data.home.guests.findIndex(g=>g===id)
+    if(slot>=0)this.data.home.guests[slot]=null
+    if(!this.data.sky.flying.includes(id))this.data.sky.flying.push(id)
+    this.save()
   }
   save() {
     if (!this.active || this.damaged || this.temporary) return
@@ -242,16 +289,30 @@ export class Journey {
       }
     }
   }
-  update(w: Walker, dt: number) {
+  update(w: Walker, dt: number, weather=0) {
     if (!this.active) return []
     const { position: p, heading, flight } = w
     const events: string[] = []
+    if(grow(this.data.home,dt,weather,w.horizontalSpeed)){
+      events.push('露台开花了 · 回家压制花签')
+      this.save()
+    }
     if (this.signal > 0) {
       const prior = this.signal
       this.signal = Math.max(0, prior - dt)
       if (prior > 3.2 && this.signal <= 3.2 && this.canSignal(w)) events.push('海上的白帆回了灯号')
     }
-    if (flight.stage === 'ground' && safeGround(p) && room(p)) this.data.safe = { x: p.x, z: p.z, heading }
+    if (flight.stage === 'ground') {
+      if (w.onIsland) this.data.safe = {x:p.x,z:p.z,heading,island:w.platform??true}
+      else if(safeGround(p) && room(p)) this.data.safe = {x:p.x,z:p.z,heading}
+    }
+    if(w.platform){
+      if(flight.stage==='ground' && routeAt(this.data.target)===w.platform) this.data.target=null
+      this.previous={x:p.x,z:p.z}
+      this.elapsed+=dt
+      if(this.elapsed>=5){this.save();this.elapsed=0}
+      return events
+    }
     const radius = flight.height > 0 ? 65 : 35
     const prev = this.previous ?? p
     const steps = Math.max(1, Math.ceil(distance(p, prev) / cell))
@@ -265,7 +326,7 @@ export class Journey {
           this.checkCompletion()
         }
       }
-      if (this.data.target && !isPastureTarget(this.data.target) && !stationTarget(this.data.target) && !destination(this.data.target) &&
+      if (this.data.target && !routeAt(this.data.target) && !islandTarget(this.data.target) && !isPastureTarget(this.data.target) && !stationTarget(this.data.target) && !destination(this.data.target) &&
           distance({ x, z }, this.data.target) <= 15) {
         this.data.target = null
         events.push('已抵达目的地')
@@ -273,6 +334,7 @@ export class Journey {
     }
     if (flight.stage === 'ground') {
       const { pasture, target } = this.data
+      if(w.onIsland && islandTarget(target)) this.data.target=null
       const visit = visitAt(p)
       if (visit) {
         const district = districtOf(visit), track = this.data.eastern

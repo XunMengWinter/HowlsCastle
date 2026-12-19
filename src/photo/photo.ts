@@ -25,6 +25,7 @@ export function photography(
   clear: () => void,
   prepare: (camera: T.PerspectiveCamera) => void,
   cruise: ReturnType<typeof cruisePlayer>,
+  remember: (image: HTMLCanvasElement) => void,
 ) {
   const panel = el('photo'),
     frame = el('viewfinder'),
@@ -147,22 +148,25 @@ export function photography(
     link.querySelector('img')!.removeAttribute('src')
     link.hidden = true
   }
-  function enter() {
+  function enter(home?: {cam:T.PerspectiveCamera,target:T.Vector3}) {
     if (active() || !document.body.dataset.ready || document.querySelector('dialog[open]')) return
     if (pasture.active && !el('pasture').dataset.ready) return
     clear()
     release()
     movie = pasture.active
     scene = movie ? pasture.shot!.scene : world
-    source.copy(movie ? pasture.shot!.cam : cruise.active ? cruise.rig.cam : director.cam)
+    source.copy(home ? home.cam : movie ? pasture.shot!.cam : cruise.active ? cruise.rig.cam : director.cam)
     const w = director.walker
-    if (movie) start.copy(pasture.shot!.actor.position).y += 9
+    if (home) start.copy(home.target)
+    else if (movie) start.copy(pasture.shot!.actor.position).y += 9
     else start.copy(cruise.active ? cruise.rig.target : director.target)
     const here = director.mode === 3 ? source.position : w.position
     const region = w.exploring && regionAt(here)
     const spot = stationAt(here, 19)
     let name = '漫游'
-    if (cruise.active) name = cruise.pilot.name
+    if (home) name='移动家园'
+    else if (cruise.active) name = cruise.pilot.name
+    else if (director.ridge==='isle' || w.onIsland) name=w.airfield?.name ?? '云端秘境'
     else if (movie || director.ridge === 'crest' || director.ridge === 'flock') name = '山脊牧场'
     else if (director.lakeView >= 0) name = regions.lake.name
     else if (region === 'snow') name = spot ? stations[spot].name : '北境雪山'
@@ -191,7 +195,7 @@ export function photography(
     if (audio && sound.enabled) void sound.ctx?.resume()
     audio = false
   }
-  el('photo-open').onclick = el('pasture-photo').onclick = enter
+  el('photo-open').onclick = el('pasture-photo').onclick = () => enter()
   el('photo-close').onclick = leave
   const zoom = (factor: number) => {
     values[0] = clamp(values[0] * factor, movie ? 10 : 6, 300)
@@ -310,6 +314,7 @@ export function photography(
       link.querySelector('img')!.src = href
       say(output.width + ' × ' + output.height, true)
       link.click()
+      if (!movie && !cruise.active && director.walker.exploring) remember(output)
     } catch {
       if (id !== ticket) return
       say('保存失败，构图已保留。请再试一次')
@@ -365,6 +370,7 @@ export function photography(
     lens.expose(scene, cam, values[focus], values[2])
   }
   return {
+    enter,
     get active() {
       return active()
     },

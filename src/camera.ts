@@ -1,3 +1,4 @@
+import { distance } from './world'
 import { lakeFrame } from './lake-walk'
 import { atCrest, atFarm, valleyEye } from './pasture/range'
 import { stationAt, stations, type Station } from './snow/terrain'
@@ -22,7 +23,7 @@ export class Director {
   private trackWalk = false
   private lookLag = new Vector2()
   get followDistance() { return this.trackWalk ? this.portraitDepth : 0 }
-  ridge: false | 'crest' | 'flock' | Station | Place = false
+  ridge: false | 'crest' | 'flock' | 'isle' | Station | Place = false
   private ridgeZoom = 1
   az = 0.89
   tilt = -0.085
@@ -202,6 +203,7 @@ export class Director {
   }
   get canFrameRidge() {
     const w = this.walker
+    if (w.exploring && w.airfield && (w.onIsland || w.flight.airborne)) return 'isle' as const
     if (!w.exploring || w.flight.height >= 16) return false
     if (atCrest(w.position)) return 'crest' as const
     if (atFarm(w.position) && w.flight.height < 5) return 'flock' as const
@@ -210,6 +212,20 @@ export class Director {
   private frameRidge() {
     const { cam, walker: w } = this
     const aspect = cam.aspect
+    if (this.ridge === 'isle') {
+      const {center:island,height:deck,id}=w.airfield!
+      const gap=distance(w.position,island)
+      const size=Math.max(1,.96/aspect)
+      const r=118+gap*.51
+      const bearing = !id ? .607 : id==='flame' ? 2.33 : -.43
+      cam.position.set(island.x+r*cos(bearing),deck+(id?41:31)+gap*.21,island.z+r*sin(bearing))
+      this.target.set(island.x+.28*(w.position.x-island.x),deck+(id?9:6)+.23*(w.position.y-deck),island.z+.28*(w.position.z-island.z))
+      cam.fov=clamp(2*Math.atan(.37*size/this.ridgeZoom)*180/Math.PI,21,115)
+      cam.lookAt(this.target)
+      cam.updateProjectionMatrix()
+      this.angle=Math.atan2(cam.position.x-this.target.x,cam.position.z-this.target.z)
+      return
+    }
     if (this.ridge && easternView(this.ridge)) {
       const place = places[this.ridge]
       const [x, y, z, dx, dy, dz, angle] = viewpoints[this.ridge]

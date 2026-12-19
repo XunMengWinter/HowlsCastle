@@ -275,9 +275,9 @@ export function effects(scene: T.Scene, hull: T.Group, env: Atmos) {
   }
   return {
     land, onHull,
-    update(dt: number, t: number, cam: T.Camera, flight: Flight) {
+    update(dt: number, t: number, cam: T.Camera, flight: Flight, beacon = false) {
       const { night, sunset } = env
-      const dark = onHull(t, night, sunset)
+      const dark = onHull(t, beacon ? 2 + .75 * sin(t * 6) : night, sunset)
       const plume = flight.spread * flight.power
       const trail = v(-flight.velocity, 0, 0).applyQuaternion(hull.quaternion)
       for (const s of steam) {
