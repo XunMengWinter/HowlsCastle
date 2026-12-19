@@ -165,7 +165,7 @@ export function photography(
     const spot = stationAt(here, 19)
     let name = '漫游'
     if (home) name='移动家园'
-    else if (cruise.active) name = cruise.pilot.name
+    else if (cruise.active) name = cruise.pilot.highlight === 'whale' ? '云海巨鲸' : cruise.pilot.name
     else if (director.ridge==='isle' || w.onIsland) name=w.airfield?.name ?? '云端秘境'
     else if (movie || director.ridge === 'crest' || director.ridge === 'flock') name = '山脊牧场'
     else if (director.lakeView >= 0) name = regions.lake.name

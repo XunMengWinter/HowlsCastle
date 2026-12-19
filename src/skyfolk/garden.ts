@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { deck, gate, island, tower } from './islet'
 import { cos, sin, tau, random, v, ground } from '../math'
-import type { Journey } from '../journey'
+import type { SkyView } from './view'
 import { distance } from '../world'
 
 const gold = '#ffce64',
@@ -293,7 +293,7 @@ function garden() {
   const waves = [0, 1, 2].map(() => hoop(root, 1, 0.012, mint, 0.75))
   return {
     root,
-    update(t: number, j: Journey) {
+    update(t: number, j: SkyView) {
       const { bell: time, rainbow } = j.sky
       sheets.forEach((sheet) => (sheet.material.uniforms.clock.value = t))
       root.position.y = deck - 13 * T.MathUtils.smoothstep(j.sky.breeze, 2.4, 5)
@@ -344,7 +344,7 @@ export function sanctuary(parent: T.Group) {
     portal.add(mark)
   }
   parent.add(portal)
-  return (j: Journey, p: T.Vector3, t: number) => {
+  return (j: SkyView, p: T.Vector3, t: number) => {
     const stage = j.data.sky.route
     portal.visible = stage === 1 && distance(gate, p) < 155
     rim.rotation.z = t

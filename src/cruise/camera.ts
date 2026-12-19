@@ -5,7 +5,8 @@ import { places } from '../east/trails.ts'
 import { distance } from '../world.ts'
 import { solidsAt } from '../village.ts'
 import { angleDelta, type Pilot } from './pilot.ts'
-import { origin } from './route.ts'
+import { havens, ids } from '../clouds/routes.ts'
+import { island } from '../skyfolk/islet.ts'
 
 const radians = MathUtils.degToRad
 const smooth = MathUtils.smoothstep
@@ -20,8 +21,7 @@ function clearance(x: number, z: number, dx: number, dz: number, y: number, eye:
   }
   const span = dx * dx + dz * dz
   for (const solid of solidsAt({ x: x + dx / 2, z: z + dz / 2 })) {
-    if (solid.kind === 'cherry' || solid.kind === 'quay' || solid.kind === 'rail' || solid.kind === 'lantern')
-      continue
+    if (solid.kind === 'cherry' || solid.kind === 'quay' || solid.kind === 'rail' || solid.kind === 'lantern') continue
     if (solid.bottom !== undefined && Math.max(y, eye) + 3 < solid.bottom) continue
     const sx = solid.x - x,
       sz = solid.z - z
@@ -43,6 +43,8 @@ export class CruiseCamera {
   private high = 0
   private lift = 0
   private ready = false
+  private offset = 0
+  exposure = 0
   constructor() {
     this.cam.layers.enable(1)
   }
@@ -53,13 +55,22 @@ export class CruiseCamera {
     const w = pilot.actor,
       p = w.position
     const { cam, target } = this
-    const from = origin(pilot.index).shot,
+    const from = pilot.from.shot,
       to = pilot.point.shot
     const t = pilot.fraction
     const a = radians(from[0]),
       b = radians(to[0])
     const wings = w.flight.spread
-    const yaw = this.follow ? Math.PI - w.heading : a + angleDelta(a, b) * t
+    // Orbit through the hold and return to the outgoing shot without a cut.
+    const whale = pilot.highlight === 'whale'
+    const sway = pilot.highlight && !whale ? 0.17 * sin((2 * Math.PI * pilot.waiting) / pilot.point.hold) : 0
+    const yaw = this.follow ? Math.PI - w.heading : a + angleDelta(a, b) * t + sway
+    const gap = Math.min(distance(p, island), ...ids.map((id) => distance(p, havens[id])))
+    const nearDeck = (1 - smooth(gap, 10, 75)) * smooth(w.flight.height, 28, 40)
+    const arc = whale ? smooth(pilot.waiting, 0, 4) * (1 - smooth(pilot.waiting, 20, 24)) : 0
+    this.exposure = Math.max(arc, nearDeck * 0.85)
+    const aim = this.follow ? 0 : 15 * arc - 17 * nearDeck
+    this.offset = this.ready ? damp(this.offset, aim, 2, dt) : aim
     // Rise before the tight bend behind the oak. A distant trailing eye
     // would otherwise swing through its canopy and the pine trunks.
     const crown = 1 - smooth(distance(p, oak), 32, 56)
@@ -86,7 +97,7 @@ export class CruiseCamera {
     const quay = this.follow ? 0 : 1 - smooth(distance(p, places.port), 1, 26)
     target.set(
       p.x + cos(w.heading) * lead + shore * 13 + quay * 12,
-      y - 1.6 * shore - 4.2 * quay,
+      y - 1.6 * shore - 4.2 * quay + this.offset,
       p.z - sin(w.heading) * lead + quay * 9,
     )
     cam.aspect = aspect

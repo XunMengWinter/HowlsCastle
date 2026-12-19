@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Journey } from '../journey'
+import type { SkyView } from '../skyfolk/view'
 import type { Walker } from '../walk'
 import { distance } from '../world'
 import { cos, ground, sin, tau } from '../math'
@@ -56,7 +56,7 @@ function wayfinder(id: Haven) {
   const dummy = new T.Object3D()
   return {
     root,
-    draw(t: number, j: Journey, w: Walker) {
+    draw(t: number, j: SkyView, w: Walker) {
       const c = j.data.clouds,
         p = next(c, id)
       const gap = distance(p, w.position)
@@ -129,7 +129,7 @@ function build(id: Haven) {
   root.add(flash)
   return {
     root,
-    draw(j: Journey, t: number) {
+    draw(j: SkyView, t: number) {
       const c = j.data.clouds,
         done = complete(c, id),
         burst = j.clouds.source === id ? j.clouds.burst : 0
@@ -172,13 +172,13 @@ export function cloudScene(parent: T.Group) {
   const beacons = new Map<Haven, ReturnType<typeof wayfinder>>()
   const group = new T.Group()
   parent.add(group)
-  return (j: Journey, w: Walker, t: number) => {
+  return (j: SkyView, w: Walker, t: number) => {
     group.visible = true
     const c = j.data.clouds
     for (const id of ids) {
       const h = havens[id]
       let scene = islands.get(id)
-      const show = visible(c, id) && distance(w.position, h) < 255
+      const show = (j.cruising || visible(c, id)) && distance(w.position, h) < 255
       if (show && !scene) {
         scene = build(id)
         islands.set(id, scene)
@@ -191,7 +191,7 @@ export function cloudScene(parent: T.Group) {
       if (!paths[id].length) continue
       let guide = beacons.get(id)
       const active =
-        available(c, id) &&
+        !j.cruising && available(c, id) &&
         !visible(c, id) &&
         !hourHint(id, j.revisit.hour) &&
         (routeAt(j.data.target) === id || distance(w.position, next(c, id)) < 132)

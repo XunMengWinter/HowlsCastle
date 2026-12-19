@@ -25,6 +25,7 @@
     "check:views": "node scripts/v2-views.mjs",
     "render:pasture": "node --experimental-strip-types scripts/render-pasture.mjs",
     "check:photo": "node scripts/photo-check.mjs",
+    "check:cruise-sky": "node --experimental-strip-types scripts/cruise-sky-check.mjs",
     "check:cruise": "node --experimental-strip-types scripts/cruise-check.mjs",
     "check:east": "node --experimental-strip-types scripts/east-check.mjs",
     "check:snow": "node --experimental-strip-types scripts/snow-check.mjs",

@@ -2,7 +2,7 @@ import { clamp, lerp, sin, cos, ground } from '../math.ts'
 import { Walker } from '../walk.ts'
 import { distance, inside, safeGround } from '../world.ts'
 import { room } from '../collision.ts'
-import { chapters, course, origin, sections, start, total } from './route.ts'
+import { chapters, classicIndices, course, origin, sections, start, total } from './route.ts'
 
 export const angleDelta = (a: number, b: number) => Math.atan2(sin(b - a), cos(b - a))
 
@@ -17,6 +17,13 @@ export class Pilot {
   private arrived = false
   private departing = false
   private idle = 0
+  private classic = false
+  // A bookmark from the old route can be halfway down a replaced leg.
+  // Keep its original line until the next waypoint, even after a second save.
+  get from() {
+    if (this.classic) return course[classicIndices[classicIndices.indexOf(this.index) - 1]].to
+    return origin(this.index)
+  }
   constructor() {
     this.actor.reset(start.x, start.z, 0, false, true)
   }
@@ -48,6 +55,7 @@ export class Pilot {
     const w = this.actor
     return {
       index: this.index,
+      classic: this.classic,
       laps: this.laps,
       elapsed: this.elapsed,
       waiting: this.waiting,
@@ -61,11 +69,17 @@ export class Pilot {
       flight: w.flight.snapshot,
     }
   }
-  static resume(data: Pilot['snapshot']) {
+  static resume(data: Pilot['snapshot'], version = 2) {
+    if (version === 1 && Number.isInteger(data.index)) {
+      const index = classicIndices[data.index]
+      data = { ...data, index, classic: !!course[index - 1]?.to.extra }
+    }
     const { index, laps, elapsed, waiting, arrived, x, z, heading, phase, speed, turn, flight } = data
     if (
       !Number.isInteger(index) ||
       !course[index] ||
+      typeof data.classic !== 'boolean' ||
+      (data.classic && (classicIndices.indexOf(index) < 1 || !course[index - 1].to.extra)) ||
       !Number.isSafeInteger(laps) ||
       laps < 0 ||
       typeof arrived !== 'boolean' ||
@@ -82,6 +96,7 @@ export class Pilot {
       w = pilot.actor
     pilot.index = index
     pilot.laps = laps
+    pilot.classic = data.classic
     pilot.elapsed = elapsed
     pilot.waiting = waiting
     pilot.arrived = arrived
@@ -89,7 +104,7 @@ export class Pilot {
     Object.assign(w, { phase, speed, turn })
     w.flight.restore(flight)
     w.position.y += w.flight.height
-    const a = origin(index),
+    const a = pilot.from,
       b = pilot.point,
       u = pilot.fraction
     const gap = Math.hypot(x - lerp(a.x, b.x, u), z - lerp(a.z, b.z, u))
@@ -107,11 +122,14 @@ export class Pilot {
   get chapter() {
     return course[this.index].chapter
   }
+  get highlight() {
+    return this.arrived ? this.point.highlight : undefined
+  }
   get name() {
     return chapters[this.chapter].name
   }
   get fraction() {
-    const a = origin(this.index),
+    const a = this.from,
       b = this.point
     const p = this.actor.position
     const u = b.x - a.x,
@@ -133,6 +151,7 @@ export class Pilot {
     return Math.max(0, 13 - this.waiting)
   }
   private next() {
+    this.classic = false
     this.arrived = this.departing = false
     this.idle = this.waiting = 0
     if (++this.index === course.length) {
@@ -176,7 +195,7 @@ export class Pilot {
           const approach = brake ? Math.min(to.speed, d * (fly ? 0.72 : 1.4)) : to.speed
           w.throttle = (bend * approach) / (fly ? 17 : 5.9 / 2.15)
           if (fly) {
-            const from = origin(this.index)
+            const from = this.from
             const u = clamp(this.fraction + 0.13, 0, 1)
             // Follow the broad terrain profile instead of diving into every stream bed.
             const floor = ground(p.x, p.z)

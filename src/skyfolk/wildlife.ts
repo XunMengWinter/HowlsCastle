@@ -5,7 +5,7 @@ import { distance } from '../world'
 import { sculpt } from './models'
 import { awake, singers, songs, type Singer } from './songs'
 import { deck, gate, routePoint } from './islet'
-import type { Journey } from '../journey'
+import type { SkyView } from './view'
 import type { Walker } from '../walk'
 
 const black = '#1a253c',
@@ -253,7 +253,7 @@ function flock(root: T.Group, id: Singer) {
   const animal = id === 'fox' || id === 'hart' || id === 'hare'
   let blend = 0,
     rest = 0
-  return (j: Journey, w: Walker, t: number, dt: number) => {
+  return (j: SkyView, w: Walker, t: number, dt: number) => {
     const sky = j.sky,
       profile = j.data.sky,
       p = w.position,
@@ -270,7 +270,7 @@ function flock(root: T.Group, id: Singer) {
       j.data.target?.x === routePoint(profile.route).x &&
       j.data.target.z === gate.z
     const appear = !model.visible
-    model.visible = side || (gap < 98 && awake(id, j.revisit.hour, sky.weather, sky.rainbow))
+    model.visible = side || (!j.cruising && gap < 98 && awake(id, j.revisit.hour, sky.weather, sky.rainbow))
     if (!model.visible) return
     const close = sky.near === id
     rest = damp(rest, w.horizontalSpeed < 0.6 ? 1 : 0, 2.5, dt)
@@ -343,7 +343,7 @@ function flock(root: T.Group, id: Singer) {
       dummy.rotation.set(0.13 * bob, yaw, 0.12 * cos(a), 'YXZ')
       const scale =
         (i === 0 ? 1.42 : 0.88) * (id === 'drake' || id === 'ray' ? 1.64 : 1) * (1 + (close ? 0.11 * sky.pulse : 0))
-      dummy.scale.setScalar(scale)
+      dummy.scale.setScalar(scale * (j.presence?.[id] ?? 1))
       dummy.updateMatrix()
       model.setMatrixAt(i, dummy.matrix)
     }
@@ -353,12 +353,12 @@ function flock(root: T.Group, id: Singer) {
 
 export function wildlife(root: T.Group) {
   const groups = new Map<Singer, ReturnType<typeof flock>>()
-  return (j: Journey, w: Walker, t: number, dt: number) => {
+  return (j: SkyView, w: Walker, t: number, dt: number) => {
     for (const id of singers) {
       if (
         !groups.has(id) &&
         (j.data.sky.flying.includes(id) ||
-          (distance(w.position, songs[id]) < 98 && awake(id, j.revisit.hour, j.sky.weather, j.sky.rainbow)))
+          (!j.cruising && distance(w.position, songs[id]) < 98 && awake(id, j.revisit.hour, j.sky.weather, j.sky.rainbow)))
       )
         groups.set(id, flock(root, id))
       groups.get(id)?.(j, w, t, dt)

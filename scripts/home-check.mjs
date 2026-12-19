@@ -207,11 +207,11 @@ try {
     if (mode === 'g') await p.waitForSelector('#pasture[data-ready]')
     await tick(3)
     assert(
-      await p.evaluate(
-        () =>
-          !(window.lab.pasture.active ? window.lab.pasture.shot.scene : window.lab.scene).getObjectByName('MovingHome')
-            .visible,
-      ),
+      await p.evaluate(() => {
+        const { pasture, scene } = window.lab
+        const visible = (pasture.active ? pasture.shot.scene : scene).getObjectByName('MovingHome').visible
+        return visible === !pasture.active
+      }),
     )
     await key(mode)
     await tick(2)

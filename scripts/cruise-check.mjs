@@ -10,7 +10,8 @@ import { destinations, chapters } from '../src/cruise/route.ts'
 
 const out = 'test-results/cruise'
 mkdirSync(out, { recursive: true })
-const loop = process.argv.includes('--loop')
+const sampled = process.argv.includes('--sampled')
+const loop = sampled || process.argv.includes('--loop')
 const viewport = { width: 1184, height: 666 }
 const { browser, p, errors } = await lab(true, {
   viewport,
@@ -104,8 +105,7 @@ async function checkFit(width, height) {
     const errors = []
     for (const [i, button] of boxes.entries()) {
       const a = button.getBoundingClientRect()
-      if (a.x < 0 || a.y < 0 || a.right > innerWidth || a.bottom > innerHeight)
-        errors.push(button.id + ' clipped')
+      if (a.x < 0 || a.y < 0 || a.right > innerWidth || a.bottom > innerHeight) errors.push(button.id + ' clipped')
       for (const other of boxes.slice(i + 1)) {
         const b = other.getBoundingClientRect()
         if (
@@ -165,7 +165,7 @@ try {
   for (const item of destinations) await jump(item.main.name, 'pin')
   for (const item of list) await jump(item.name)
   assert.deepEqual(await original(), idle)
-  console.log('All 10 map markers and', list.length, 'individual stops resumed on their own segment')
+  console.log('All 16 map markers and', list.length, 'individual stops resumed on their own segment')
   for (const [width, height] of [
     [320, 568],
     [390, 844],
@@ -179,7 +179,10 @@ try {
   await jump('千年樱')
   await key('h')
   await tick(80)
-  assert.equal((await frame()).chapter, 5)
+  assert.equal(
+    (await frame()).chapter,
+    chapters.findIndex((c) => c.name === '海边小镇'),
+  )
   await key('p')
   assert((await frame()).paused)
   assert.equal(await p.locator('#cruise-place').innerText(), '海边小镇')
@@ -253,9 +256,18 @@ try {
     const samples = []
     let n = 0
     while (n++ < 105) {
-      const record = await p.evaluate(() => {
+      const record = await p.evaluate((sampled) => {
         const { cruise, tick, renderer, scene } = window.lab
-        for (let i = 0; i < 150; i++) tick(1 / 15)
+        // Optional fast audit: keep all input and simulation steps but
+        // submit just the last frame of each ten-second interval to WebGL.
+        const draw = renderer.render
+        try {
+          if (sampled) renderer.render = () => {}
+          for (let i = 0; i < 149; i++) tick(1 / 15)
+        } finally {
+          renderer.render = draw
+        }
+        tick(1 / 15)
         const a = cruise.pilot
         return {
           lap: a.laps,
@@ -269,7 +281,7 @@ try {
           programs: renderer.info.programs.length,
           children: scene.children.length,
         }
-      })
+      }, sampled)
       samples.push(record)
       assert(!record.stuck)
       if (n % 8 === 1) console.log('Continuous flight and walking', record.name, record.time.toFixed(1))
@@ -277,8 +289,8 @@ try {
       if (record.lap) break
     }
     assert.equal(samples.at(-1).lap, 1)
-    assert.equal(new Set(samples.map((s) => s.chapter)).size, 10)
-    writeFileSync(out + '/loop.json', JSON.stringify(samples, null, 2))
+    assert.equal(new Set(samples.map((s) => s.chapter)).size, chapters.length)
+    writeFileSync(out + (sampled ? '/loop-sampled.json' : '/loop.json'), JSON.stringify(samples, null, 2))
   }
   await key('Escape')
   assert.deepEqual(await original(), saved)

@@ -5,7 +5,7 @@ import * as T from 'three'
 import { mount } from '../chassis'
 import { clamp, cos, damp, ground, lerp, sin, tau, v } from '../math'
 import { distance } from '../world'
-import type { Journey } from '../journey'
+import type { SkyView } from './view'
 import type { Walker } from '../walk'
 import type { Director } from '../camera'
 import { species, crossing, type Kind } from './encounters'
@@ -77,6 +77,7 @@ function flex(mesh: T.Mesh, whale: boolean) {
 
 function family(root: T.Group, hull: T.Group, id: Exclude<Kind, 'whale'>) {
   const pack = new T.Group()
+  pack.visible = false
   pack.name = 'Sky-' + id
   root.add(pack)
   const wool = id === 'wool',
@@ -102,7 +103,7 @@ function family(root: T.Group, hull: T.Group, id: Exclude<Kind, 'whale'>) {
   const sills = [mount(-3.38, 3.9, -0.16), mount(-3.1, 3.88, 1.65), mount(0.1, 5.4, -2.25), mount(-0.4, 5.28, 3.05)]
   let following = 0,
     settled = 0
-  function update(j: Journey, w: Walker, dt: number, t: number, night: number) {
+  function update(j: SkyView, w: Walker, dt: number, t: number, night: number) {
     const { sky, data } = j
     const active = data.sky.flying.includes(id)
     const p = w.position,
@@ -110,7 +111,7 @@ function family(root: T.Group, hull: T.Group, id: Exclude<Kind, 'whale'>) {
     const awake = !moth || j.revisit.hour === 3
     const appear = !pack.visible
     if (appear) following = settled = 0
-    pack.visible = active || (gap < 104 && awake)
+    pack.visible = active || (!j.cruising && gap < 104 && awake)
     if (!pack.visible) {
       following = settled = 0
       return
@@ -193,7 +194,7 @@ function family(root: T.Group, hull: T.Group, id: Exclude<Kind, 'whale'>) {
         (fin ? 0.26 : 0.12) * cos(beat * 1.8),
         'YXZ',
       )
-      const size = wool ? 1.42 - 0.42 * q : fin ? 1.42 - 0.44 * q : 0.69 + 0.31 * sin(a) ** 2
+      const size = (j.presence?.[id] ?? 1) * (wool ? 1.42 - 0.42 * q : fin ? 1.42 - 0.44 * q : 0.69 + 0.31 * sin(a) ** 2)
       dummy.scale.setScalar(size * (1 - 0.53 * perch) * (active ? 1 : 1 - smooth(gap, 75, 104)))
       dummy.updateMatrix()
       body.setMatrixAt(i, dummy.matrix)
@@ -242,7 +243,7 @@ function migration(root: T.Group) {
   const eye = v(),
     aim = v()
   let framing = false
-  return (j: Journey, d: Director) => {
+  return (j: SkyView, d?: Director) => {
     const shot = j.sky.passage
     pod.visible = !!shot
     if (!shot) return 0
@@ -280,6 +281,7 @@ function migration(root: T.Group) {
       mist.setMatrixAt(i, dummy.matrix)
     }
     pilots.instanceMatrix.needsUpdate = mist.instanceMatrix.needsUpdate = true
+    if (!d) return 0
     // Optional wide shot. Steering, changing view or dragging returns control.
     if (age <= 0.07) framing = true
     if (
@@ -306,31 +308,32 @@ function migration(root: T.Group) {
   }
 }
 
-export function skyfolk(scene: T.Scene, hull: T.Group, j: Journey, d: Director) {
+export function skyfolk(scene: T.Scene, hull: T.Group, j: SkyView, d?: Director) {
   const root = new T.Group()
   scene.add(root)
+  root.name = j.cruising ? 'CruiseSky' : 'ExplorationSky'
   const animals = wildlife(root)
   const isle = sanctuary(root)
-  const clouds=cloudScene(root)
+  const clouds = cloudScene(root)
   const groups = new Map<Kind, ReturnType<typeof family>>()
   let whale: ReturnType<typeof migration> | undefined
   let t = 0
   let trip = j.sky
-  return (exploring: boolean, dt: number, night: number) => {
+  return (exploring: boolean, dt: number, night: number, actor: Walker, clock?: number) => {
     root.visible = exploring
     if (!exploring) return 0
     if (trip !== j.sky) {
       trip = j.sky
       for (const pack of root.children) pack.visible = false
     }
-    t += dt
-    animals(j, d.walker, t, dt)
-    isle(j, d.walker.position, t)
-    clouds(j,d.walker,t)
+    t = clock ?? t + dt
+    animals(j, actor, t, dt)
+    isle(j, actor.position, t)
+    clouds(j, actor, t)
     for (const id of ['wool', 'fin', 'luna'] as const) {
-      if (!groups.has(id) && (j.data.sky.flying.includes(id) || distance(d.walker.position, species[id]) < 104))
+      if (!groups.has(id) && (j.data.sky.flying.includes(id) || (!j.cruising && distance(actor.position, species[id]) < 104)))
         groups.set(id, family(root, hull, id))
-      groups.get(id)?.(j, d.walker, dt, t, night)
+      groups.get(id)?.(j, actor, dt, t, night)
     }
     if (j.sky.passage) whale ??= migration(root)
     return whale?.(j, d) ?? 0

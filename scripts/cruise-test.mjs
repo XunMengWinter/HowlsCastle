@@ -1,21 +1,26 @@
+import { havens } from '../src/clouds/routes.ts'
+import { island, deck, towerGap } from '../src/skyfolk/islet.ts'
+import { CruiseShow } from '../src/cruise/show.ts'
+import { emptyHome } from '../src/home/state.ts'
 import assert from 'node:assert/strict'
 import { CruiseBookmark, cruiseSlot } from '../src/cruise/bookmark.ts'
 import { Pilot } from '../src/cruise/pilot.ts'
 import { CruiseCamera } from '../src/cruise/camera.ts'
-import { chapters, course, total, destinations } from '../src/cruise/route.ts'
+import { chapters, course, total, destinations, classicIndices } from '../src/cruise/route.ts'
 import { room, flyingRadius } from '../src/collision.ts'
 import { ground, random } from '../src/math.ts'
 import { inside, safeGround, distance } from '../src/world.ts'
 import { places } from '../src/east/trails.ts'
 import { stations } from '../src/snow/terrain.ts'
 
+const platforms = [...Object.values(havens), { ...island, y: deck, name: '回音屿', dx: -26, dz: -3 }]
 const jobs = [
   ...[15, 24, 30, 60, 120].map((hz) => [hz + ' FPS', () => 1 / hz]),
   ['variable', () => 0.004 + 0.063 * rand()],
 ]
 const rand = random(211)
-assert.equal(chapters.length, 10)
-assert(total > 2500 && total < 2850)
+assert.equal(chapters.length, 16)
+assert(total > 4000 && total < 4120)
 for (const [label, tick] of jobs) {
   const patrol = new Pilot(),
     w = patrol.actor
@@ -38,7 +43,7 @@ for (const [label, tick] of jobs) {
   pose.copy(eye.quaternion)
   let index = -1
   const stops = []
-  while (patrol.laps < 2 && patrol.elapsed < 1660) {
+  while (patrol.laps < 2 && patrol.elapsed < 2100) {
     const dt = tick()
     before.copy(w.position)
     if (patrol.index !== index) {
@@ -52,6 +57,13 @@ for (const [label, tick] of jobs) {
     lens.update(patrol, 16 / 9, dt)
     const pos = w.position
     const speed = distance(before, pos) / dt
+    for (const h of platforms) {
+      if (h.name === '回音屿' && patrol.name !== '回音屿') continue
+      if (distance(pos, h) < 44) {
+        assert(pos.y >= h.y + 4, h.name + ' deck')
+        assert(distance(pos, { x: h.x + h.dx, z: h.z + h.dz }) >= towerGap, h.name + ' tower')
+      }
+    }
     assert(inside(pos) && speed < 14, 'discontinuous movement or outside chart')
     assert(!w.warning && !patrol.stalled, w.warning || patrol.name)
     assert(Math.abs(pos.y - (ground(pos.x, pos.z) + w.flight.height)) < 1e-5)
@@ -110,7 +122,7 @@ for (const [label, tick] of jobs) {
 }
 
 const controls = destinations.flatMap((row) => row.list)
-assert.equal(controls.length, 21)
+assert.equal(controls.length, 28)
 let raw = null
 const memory = new CruiseBookmark(() => ({
   getItem(key) {
@@ -143,7 +155,7 @@ for (const { index, point, name } of controls) {
   deny.save(p, false)
   assert.equal(deny.load().pilot.index, index)
   const end = p.laps + 1
-  while (copy.laps !== end && copy.elapsed < 850) {
+  while (copy.laps !== end && copy.elapsed < 1050) {
     copy.step(1 / 15, ignore)
     assert(!copy.stalled && !copy.actor.warning, name)
   }
@@ -175,7 +187,7 @@ for (const fail of [
 }
 const saved = new Pilot(),
   phases = new Set()
-for (let i = 0; i < 12400; i++) {
+for (let i = 0; i < 15700; i++) {
   saved.step(1 / 15, ignore)
   if (i % 7 === 0 || !phases.has(saved.actor.flight.stage)) {
     memory.save(saved, false)
@@ -188,5 +200,57 @@ for (let i = 0; i < 12400; i++) {
 }
 assert.equal(phases.size, 7)
 console.log(
-  'All 21 starts on course, safe onward passage, all seven motion stages, bookmarks and storage fallback passed.',
+  'All 28 starts on course, safe onward passage, all seven motion stages, bookmarks and storage fallback passed.',
 )
+
+// A version-one bookmark uses the original index space. Exercise every
+// original segment, including the three legs whose origin has changed.
+assert.equal(classicIndices.length, 82)
+for (const [old, index] of classicIndices.entries()) {
+  const to = course[index].to
+  const from = course[classicIndices[old - 1]]?.to ?? { x: 0, z: 0, altitude: 0 }
+  const pose = new Pilot().snapshot
+  delete pose.classic
+  pose.index = old
+  pose.elapsed = 180
+  const bothAir = from.altitude && to.altitude
+  if (bothAir) {
+    pose.x = (from.x + to.x) / 2
+    pose.z = (from.z + to.z) / 2
+    Object.assign(pose.flight, { stage: 'fly', height: (from.altitude + to.altitude) / 2, spread: 1 })
+  } else {
+    pose.x = to.x
+    pose.z = to.z
+    if (to.altitude) Object.assign(pose.flight, { stage: 'fly', height: to.altitude, spread: 1 })
+  }
+  raw = JSON.stringify({ version: 1, pose, follow: true })
+  const { pilot, follow } = memory.load()
+  assert.equal(pilot.elapsed, 180, 'V1 waypoint ' + old)
+  assert.equal(pilot.index, index)
+  assert.equal(pilot.actor.position.x, pose.x)
+  assert(follow)
+  memory.save(pilot, follow, 'autumn')
+  assert.deepEqual(memory.load().pilot.snapshot, pilot.snapshot)
+  assert.equal(memory.load().outfit, 'autumn')
+}
+const show = new CruiseShow(),
+  home = emptyHome()
+for (const { index, point } of controls.filter((p) => p.point.highlight)) {
+  const pilot = Pilot.at(index)
+  const id = point.highlight
+  const n = id === 'whale' ? 12 : 6
+  for (let k = 0; k < 30 * n; k++) pilot.step(1 / 30, ignore)
+  show.update(pilot, home, 1 / 30)
+  assert.equal(pilot.highlight, id)
+  const resumed = Pilot.resume(pilot.snapshot)
+  const replay = new CruiseShow()
+  replay.update(resumed, home, 0)
+  assert.deepEqual(replay.data, show.data)
+  assert.equal(replay.clouds.burst, show.clouds.burst)
+  assert.deepEqual(replay.sky.passage, show.sky.passage)
+  if (id === 'echo') assert(show.sky.bell > 0 && show.sky.rainbow)
+  if (id === 'whale') assert(show.sky.passage.age > 11.9)
+  if (id === 'stars') assert(show.data.clouds.crowned)
+  if (id === 'flame') assert.equal(show.data.clouds.lights, 3)
+}
+console.log('V1 migration at all 82 original waypoints and six show bookmarks passed')

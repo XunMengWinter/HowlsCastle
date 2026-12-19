@@ -65,6 +65,7 @@ async function main() {
   const animals = skyfolk(scene, hull, journey, director)
   const cruise = cruisePlayer(env, sound, journey, () => hud.clearInput())
   const { scenery } = cruise
+  const parade = skyfolk(scene, hull, cruise.show)
   const farms = hamlets(scene, scenery, buildings)
   const regions = regionsScene(scene, buildings, env, scenery)
   const range = farmRange(scene, sound)
@@ -194,9 +195,10 @@ async function main() {
     walkClearance.value = watching ? 0 : director.followDistance
     const framed = !watching && director.ridge === 'crest'
     const exploring = !watching && journey.active
-    if(exploring)residence.update(journey.data.home,t,env.night)
-    else residence.root.visible=false
-    const crossing = animals(exploring, step, env.night)
+    if (watching || exploring) residence.update(watching ? cruise.home : journey.data.home, clock, env.night)
+    else residence.root.visible = false
+    const crossing = animals(exploring, step, env.night, walker)
+    parade(watching, step, env.night, actor, clock)
     fx.update(step, clock, view, actor.flight, exploring && journey.sky.light)
     farms(view.position, clock, env.night + env.sunset * .52, p, step)
     regions(scenery.active, clock, env.night, env.rain, p, view)
@@ -206,7 +208,8 @@ async function main() {
     const surf = scenery.active && p.x > 342 ? 1 - T.MathUtils.smoothstep(Math.abs(coastX(p.z) - p.x), 16, 96) : 0
     if (step > 0) sound.update(clock, env.rain, actor.flight, surf)
     land(view.position, clock, p, actor.feet, actor.flight, scenery.active, framed)
-    light(changed || clock < .09 ? 5 : watching ? step * .27 : step, clock, view, p, !watching && director.ridge === 'isle' ? .8 : crossing)
+    const exposure = watching ? cruise.rig.exposure : director.ridge === 'isle' ? .8 : crossing
+    light(changed || clock < .09 ? 5 : watching ? step * .27 : step, clock, view, p, exposure)
     body.update(view, env, ratio, step)
     if (!watching && director.ridge) body.closeView(env.rain)
     draw(view)

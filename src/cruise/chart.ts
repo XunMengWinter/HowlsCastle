@@ -44,8 +44,14 @@ export function routeCard(pilot?: Pilot) {
   const names: [number, number, string][] = [
     [76, -32, '风车村'],
     [247, 1, '水晶湖'],
+    [-55, 93, '回音屿'],
     [-60, -127, '牧场'],
     [91, -418, '风铃峰'],
+    [245, -230, '风帆港'],
+    [247, -445, '琉璃庭'],
+    [501, -443, '星盘遗迹'],
+    [555, -211, '千灯洲'],
+    [143, -159, '东坡'],
     [268, -141, '樱花谷'],
     [449, -79, '海边小镇'],
     [437, 114, '望潮灯塔'],
@@ -123,7 +129,7 @@ export function routeCard(pilot?: Pilot) {
       (-pilot.actor.heading * 180) / Math.PI +
       ')"><circle r="21" fill="#ffdd74" fill-opacity=".55"/><path d="M16 0L-11 -10L-6 0L-11 10Z" fill="#ffb53d" stroke="#402e25" stroke-width="3" stroke-linejoin="round"/></g>'
     : ''
-  return `<svg xmlns="http://www.w3.org/2000/svg" role="${pilot ? 'group' : 'img'}" aria-label="一日环游巡航路线图" viewBox="-120 -475 760 735" style="stroke:none;fill:none;font-family:'Songti SC','Noto Serif CJK SC',serif;font-weight:700">
+  return `<svg xmlns="http://www.w3.org/2000/svg" role="${pilot ? 'group' : 'img'}" aria-label="天空环游巡航路线图" viewBox="-120 -475 760 735" style="stroke:none;fill:none;font-family:'Songti SC','Noto Serif CJK SC',serif;font-weight:700">
   <defs>
     <linearGradient id="cr-land" x2="0" y2="1"><stop stop-color="#cfe2e0"/><stop offset=".35" stop-color="#c6dbb8"/><stop offset=".7" stop-color="#afcd96"/><stop offset="1" stop-color="#96be88"/></linearGradient>
     <linearGradient id="cr-sea" x2=".8" y2=".25"><stop stop-color="#aadbc9"/><stop offset="1" stop-color="#589ea7"/></linearGradient>
@@ -159,15 +165,19 @@ export function routeCard(pilot?: Pilot) {
   ${use('boat', 178, 61, 1)}${use('roof', 48, 174, 1.22)}
   <g stroke-linecap="round" stroke-linejoin="round">${route(false)}${route(true)}</g>
   <path fill="#eee0b1" d="M526 117L530 85H538L542 117Z"/><path fill="#ab5240" d="M524 85L534 75L544 85ZM529 93H539L540 101H528Z"/>
+  ${[2,5,6,7,8].map((i)=>{
+    const p=destinations[i].main.point
+    return '<g transform="translate('+p.x+' '+p.z+')" fill="#fff9df" stroke="#8aa7ad" stroke-width="1.5"><path d="M-20 7Q-36-3-17-8Q-6-27 7-14Q20-20 22-7Q38 4 19 9Z"/></g>'
+  }).join('')}
   ${pins}${marker}
-  <g transform="translate(326 -351)">
-    ${label(0, 0, '一日环游', 38)}
-    ${label(0, 33, '约 13 分钟  ·  循环巡航', 18)}
+  <g transform="translate(381 -349)">
+    ${label(0, 0, '天空环游', 38)}
+    ${label(0, 33, '约 17 分钟  ·  循环巡航', 18)}
     <path d="M-100 69h37" stroke="#b34d36" stroke-width="4.5"/>
     <path d="M12 69h37" stroke="#276a89" stroke-width="4.5" stroke-dasharray="6 5"/>
     ${label(-32, 75, '步行', 18)}${label(80, 75, '飞行', 18)}
   </g>
-  <g transform="translate(566 -390)">
+  <g transform="translate(592 -336)">
     <circle r="28" stroke="#fff6d6" stroke-width="1.5"/>
     <path d="M0 -39L-9 3L0 -1L9 3Z" fill="#fff6d6"/><path d="M0 38L-9 4L0 0L9 4Z" fill="#24545d"/>
     ${label(0, -45, 'N', 19, '#fff6d6')}
